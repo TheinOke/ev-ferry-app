@@ -10,6 +10,12 @@ export interface AccountAccess {
 
 export function createAuthRepository(database: Pool) {
   return {
+    async getAccess(accountId: string): Promise<AccountAccess | null> {
+      const { rows } = await database.query<{ access: AccountAccess | null }>(
+        'SELECT ev_ferry.account_access($1) AS access', [accountId],
+      );
+      return rows[0].access;
+    },
     async issue(phone: string, digest: Buffer): Promise<ChallengeIssue> {
       const { rows } = await database.query<{ result: ChallengeIssue }>(
         'SELECT ev_ferry.issue_sign_in_challenge($1, $2) AS result', [phone, digest],

@@ -89,6 +89,22 @@ The routes run only with `NODE_ENV=development` or `test`. Preview codes are
 returned in the response for local testing. Verified preview codes do not mark a
 phone as verified or activate a pending HR rider enrollment.
 
+In Swagger, select **Authorize** and paste the `accessToken` value by itself.
+Use `GET /auth/me` to inspect effective permissions, `GET /auth/dispatch-access`
+to test root and dispatcher access, and `GET /auth/companies/{companyId}/access`
+to test root access or an HR assignment. The API checks current database grants
+on each protected request. New grants require a fresh token.
+
+The API reads `SIGN_IN_PREVIEW_SECRET` from `.env` to sign and verify access
+tokens. Local `SWAGGER_*_BEARER_TOKEN` values are optional copies for testing and
+expire after 15 minutes. Paste a fresh access token into Swagger after expiry.
+
+You can also test the same flow at the [admin dashboard](http://localhost:5173).
+Request a code with a staff phone number, enter the displayed development code,
+and sign in. Dispatch is available to root administrators and dispatchers.
+Company HR can check access to assigned companies, and root administrators can
+check any company UUID. Reloading the page ends the browser session.
+
 Run database tests against the isolated PostgreSQL 17 container. Its test
 data is disposable and separate from the development volume.
 

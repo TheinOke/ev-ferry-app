@@ -20,9 +20,22 @@ const authErrors = {
   503: error('Sign-in temporarily unavailable'),
 };
 
+const security = [{ bearerAuth: [] }];
+const accessErrors = {
+  401: error('A valid Bearer token is required'),
+  403: error('Current account access does not permit this action'),
+  404: { description: 'The sign-in preview is disabled' },
+  503: error('Account access temporarily unavailable'),
+};
+const uuid = { type: 'string', format: 'uuid' };
+const allowed = { type: 'boolean', enum: [true] };
+
 export const openApi = {
   openapi: '3.0.3',
   info: { title: 'EV Ferry API', version: '1.0.0' },
+  components: {
+    securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+  },
   paths: {
     '/health': {
       get: {
@@ -65,6 +78,42 @@ export const openApi = {
             expiresIn: { type: 'integer', example: 900, description: 'Token lifetime in seconds' },
           })) },
           401: error('Code is invalid, expired, used, or out of attempts'),
+        },
+      },
+    },
+    '/auth/me': {
+      get: {
+        tags: ['Access checks'], security,
+        summary: 'Read the current access granted by this token',
+        responses: {
+          ...accessErrors,
+          200: { description: 'Account access', content: json(object({
+            sub: uuid,
+            roles: { type: 'array', items: { type: 'string' } },
+            companyAccess: object({ all: { type: 'boolean' }, companyIds: { type: 'array', items: uuid } }),
+          })) },
+        },
+      },
+    },
+    '/auth/dispatch-access': {
+      get: {
+        tags: ['Access checks'], security,
+        summary: 'Check root or dispatcher permissions',
+        responses: {
+          ...accessErrors,
+          200: { description: 'Dispatch access granted', content: json(object({ allowed })) },
+        },
+      },
+    },
+    '/auth/companies/{companyId}/access': {
+      get: {
+        tags: ['Access checks'], security,
+        summary: 'Check root or scoped HR access to a company',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: uuid }],
+        responses: {
+          ...accessErrors,
+          400: error('Company ID must be a UUID'),
+          200: { description: 'Company access granted', content: json(object({ allowed, companyId: uuid })) },
         },
       },
     },
