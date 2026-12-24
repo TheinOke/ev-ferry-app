@@ -22,6 +22,13 @@ export function createAuthRouter(database: Pool, secret: Buffer): Router {
   router.get('/dispatch-access', authenticate, requireRole('root_admin', 'dispatcher'), (_request, response) => {
     response.json({ allowed: true });
   });
+  router.get('/companies', authenticate, requireRole('root_admin', 'company_hr'), async (_request, response) => {
+    try {
+      response.json({ companies: await repository.listCompanies(response.locals.accountAccess) });
+    } catch {
+      response.status(503).json({ error: 'The company list is temporarily unavailable' });
+    }
+  });
   router.get('/companies/:companyId/access', authenticate, requireRole('root_admin', 'company_hr'),
     requireCompanyAccess(), (request, response) => {
       response.json({ allowed: true, companyId: request.params.companyId.toLowerCase() });

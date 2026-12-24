@@ -1,4 +1,5 @@
 import type { AccessToken, AccountAccess } from '../../Models/AccountAccess';
+import type { Company } from '../../Models/Company';
 
 export class AuthRequestError extends Error {
   constructor(readonly status: number, message: string) {
@@ -34,6 +35,4 @@ export const requestOtp = (phone: string) => postJson<{ otp: string }>('/sign-in
 export const verifyOtp = (phone: string, otp: string) => postJson<AccessToken>('/verify-otp', { phone, otp });
 export const getAccountAccess = (token: string) => authorizedRequest<AccountAccess>('/me', token);
 export const checkDispatchAccess = (token: string) => authorizedRequest<{ allowed: true }>('/dispatch-access', token);
-export const checkCompanyAccess = (token: string, companyId: string) => {
-  return authorizedRequest<{ allowed: true; companyId: string }>(`/companies/${encodeURIComponent(companyId)}/access`, token);
-};
+export const getCompanies = (token: string) => authorizedRequest<{ companies: Company[] }>('/companies', token);

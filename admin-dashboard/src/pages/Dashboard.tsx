@@ -1,15 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { getCompanies } from '../ApiRequests/internal/auth';
 import { getApiHealth } from '../ApiRequests/internal/health';
-import { CompanyAccessPanel } from '../components/CompanyAccessPanel';
+import { DashboardNavigation } from '../components/DashboardNavigation';
 import { MapPreview } from '../components/MapPreview';
 import type { DashboardSession } from '../Models/AccountAccess';
 import type { ApiHealthStatus } from '../Models/ApiHealth';
-import { canUseCompanies } from '../utility/accountAccess';
+import type { Company } from '../Models/Company';
+import { canUseCompanies, getAuthErrorMessage } from '../utility/accountAccess';
 import { apiHealthLabel } from '../utility/apiHealthLabel';
+import { resolveDashboardNavigation } from '../utility/dashboardNavigation';
+import { Companies } from './Companies';
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR' };
 
-export function Dashboard({ session, onSignOut }: { session: DashboardSession; onSignOut: () => void }) {
+function subscribeToHash(callback: () => void) {
+  window.addEventListener('hashchange', callback);
+  return () => window.removeEventListener('hashchange', callback);
+}
+
+function Overview({ session }: { session: DashboardSession }) {
   const [health, setHealth] = useState<ApiHealthStatus>('checking');
 
   useEffect(() => {
@@ -23,7 +32,66 @@ export function Dashboard({ session, onSignOut }: { session: DashboardSession; o
   }, []);
 
   return (
-    <main className="workspace">
+    <>
+      <h2 className="dashboard-page-title">Overview</h2>
+      <p className="muted" role="status">{apiHealthLabel[health]}</p>
+      {session.dispatchAllowed && <section className="workspace-panel" aria-labelledby="dispatch-title">
+        <h2 id="dispatch-title">Dispatch</h2>
+        <MapPreview />
+      </section>}
+    </>
+  );
+}
+
+function DashboardDestination({ route, session, companyName }: {
+  route: ReturnType<typeof resolveDashboardNavigation>;
+  session: DashboardSession;
+  companyName?: string;
+}) {
+  if (route.denied || !route.page) return <section className="workspace-panel dashboard-destination">
+    <h2>{route.denied ? 'Access denied' : 'Page not found'}</h2>
+    <p className="muted">{route.denied ? 'This page is outside your role or company access.' : 'This dashboard page does not exist.'}</p>
+    <a className="dashboard-return" href="#/">Return to Overview</a>
+  </section>;
+
+  if (route.path === '/') return <Overview session={session} />;
+
+  return <section className="workspace-panel dashboard-destination">
+    <h2>{route.page.label}</h2>
+    {route.readOnly && <p className="muted">Read-only. Limited to runs and rides related to your company.</p>}
+    {!route.readOnly && route.page.summary && <p className="muted">{route.page.summary}</p>}
+    {companyName && <p className="muted">Company <strong>{companyName}</strong> · <a className="underline" href="#/companies">Change company</a></p>}
+    <p className="dashboard-placeholder">This page is a placeholder.</p>
+  </section>;
+}
+
+export function Dashboard({ session, onSignOut }: { session: DashboardSession; onSignOut: () => void }) {
+  const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
+  const [directory, setDirectory] = useState<{ companies: Company[] | null; error: string }>({ companies: null, error: '' });
+  const [selection, setSelection] = useState('');
+  const [retry, setRetry] = useState(0);
+  const companyAllowed = canUseCompanies(session.access);
+  const { all, companyIds } = session.access.companyAccess;
+
+  useEffect(() => {
+    if (!canUseCompanies(session.access)) return;
+    let active = true;
+    void getCompanies(session.token).then(({ companies }) => {
+      if (active) setDirectory({ companies, error: '' });
+    }).catch(error => {
+      if (active) setDirectory({ companies: null, error: getAuthErrorMessage(error) });
+    });
+    return () => { active = false; };
+  }, [session.access, session.token, retry]);
+
+  const companies = directory.companies?.filter(company => companyAllowed && (all || companyIds.includes(company.id))) ?? null;
+  const selectedId = companies?.some(company => company.id === selection) ? selection : (all ? '' : companies?.[0]?.id ?? '');
+  const route = resolveDashboardNavigation(hash, session, selectedId || undefined);
+  const routeCompany = companies?.find(company => company.id === route.companyId);
+  if (route.companyId && companies && !routeCompany) route.denied = true;
+
+  return (
+    <main className="workspace dashboard-shell">
       <header className="workspace-header">
         <div>
           <h1>EV Ferry Admin Dashboard</h1>
@@ -31,12 +99,16 @@ export function Dashboard({ session, onSignOut }: { session: DashboardSession; o
         </div>
         <button className="secondary-button" onClick={onSignOut}>Sign out</button>
       </header>
-      <p className="muted workspace-status" role="status">{apiHealthLabel[health]}</p>
-      {session.dispatchAllowed && <section className="workspace-panel" aria-labelledby="dispatch-title">
-        <h2 id="dispatch-title">Dispatch</h2>
-        <MapPreview />
-      </section>}
-      {canUseCompanies(session.access) && <CompanyAccessPanel session={session} />}
+      <div className="dashboard-layout">
+        <DashboardNavigation groups={route.groups} path={route.denied ? '' : route.path} />
+        <div className="dashboard-content">
+          {route.path === '/companies' && !route.denied ? <Companies companies={companies} allCompanies={all}
+            selectedId={selectedId} error={directory.error} onSelect={setSelection} onRetry={() => {
+              setDirectory({ companies: null, error: '' });
+              setRetry(current => current + 1);
+            }} /> : <DashboardDestination route={route} session={session} companyName={routeCompany?.name} />}
+        </div>
+      </div>
     </main>
   );
 }

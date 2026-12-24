@@ -102,8 +102,9 @@ expire after 15 minutes. Paste a fresh access token into Swagger after expiry.
 You can also test the same flow at the [admin dashboard](http://localhost:5173).
 Request a code with a staff phone number, enter the displayed development code,
 and sign in. Dispatch is available to root administrators and dispatchers.
-Company HR can check access to assigned companies, and root administrators can
-check any company UUID. Reloading the page ends the browser session.
+The Companies page lists active companies by name. Root administrators can
+select any company, and Company HR can select only assigned companies. Reloading
+the page ends the browser session.
 
 Run database tests against the isolated PostgreSQL 17 container. Its test
 data is disposable and separate from the development volume.

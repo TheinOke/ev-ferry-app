@@ -10,6 +10,25 @@ export interface AccountAccess {
 
 export function createAuthRepository(database: Pool) {
   return {
+    async listCompanies(access: AccountAccess): Promise<Array<{ id: string; name: string }>> {
+      const client = await database.connect();
+      try {
+        await client.query('BEGIN READ ONLY');
+        await client.query("SELECT set_config('ev_ferry.account_id', $1, true)", [access.sub]);
+        const { rows } = await client.query<{ id: string; name: string }>(
+          `SELECT id, name FROM ev_ferry.companies
+           WHERE retired_at IS NULL AND ($1::boolean OR id = ANY($2::uuid[]))
+           ORDER BY lower(name), name, id`,
+          [access.companyAccess.all, access.companyAccess.companyIds],
+        );
+        await client.query('COMMIT');
+        client.release();
+        return rows;
+      } catch (error) {
+        client.release(true);
+        throw error;
+      }
+    },
     async getAccess(accountId: string): Promise<AccountAccess | null> {
       const { rows } = await database.query<{ access: AccountAccess | null }>(
         'SELECT ev_ferry.account_access($1) AS access', [accountId],

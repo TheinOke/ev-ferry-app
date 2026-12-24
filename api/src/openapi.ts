@@ -105,6 +105,18 @@ export const openApi = {
         },
       },
     },
+    '/auth/companies': {
+      get: {
+        tags: ['Access checks'], security,
+        summary: 'List active companies the current account can access',
+        responses: {
+          ...accessErrors,
+          200: { description: 'Companies sorted by name', content: json(object({
+            companies: { type: 'array', items: object({ id: uuid, name: { type: 'string' } }) },
+          })) },
+        },
+      },
+    },
     '/auth/companies/{companyId}/access': {
       get: {
         tags: ['Access checks'], security,

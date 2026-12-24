@@ -1,0 +1,65 @@
+import type { DashboardSession } from '../Models/AccountAccess';
+import { canUseCompanies } from './accountAccess';
+
+interface DashboardPage {
+  path: string;
+  label: string;
+  summary?: string;
+}
+
+interface NavigationGroup {
+  label: string;
+  scope: 'shared' | 'dispatch' | 'company' | 'root';
+  pages: DashboardPage[];
+}
+
+const navigation: NavigationGroup[] = [
+  { label: 'Workspace', scope: 'shared', pages: [
+    { path: '/', label: 'Overview' },
+    { path: '/control-room', label: 'Control Room', summary: 'Run status and rides flagged for review.' },
+  ] },
+  { label: 'Dispatch', scope: 'dispatch', pages: [
+    { path: '/lines', label: 'Lines' },
+    { path: '/stops', label: 'Stops' },
+    { path: '/routes', label: 'Routes', summary: 'Morning, evening, and off-peak service routes.' },
+    { path: '/buses', label: 'Buses' },
+    { path: '/drivers', label: 'Drivers' },
+    { path: '/sos-alerts', label: 'SOS Alerts' },
+  ] },
+  { label: 'Company', scope: 'company', pages: [
+    { path: '/companies', label: 'Companies' },
+    { path: '/rider-roster', label: 'Rider Roster' },
+    { path: '/assignments', label: 'Assignments' },
+    { path: '/off-peak-approvals', label: 'Off-Peak Approvals' },
+    { path: '/company-runs', label: 'Company Runs', summary: 'Morning and evening runs and assigned stops.' },
+    { path: '/ride-history', label: 'Ride History', summary: 'Company-covered boarding and drop-off history.' },
+  ] },
+  { label: 'Administration', scope: 'root', pages: [
+    { path: '/users-and-roles', label: 'Users & Roles' },
+    { path: '/audit-log', label: 'Audit Log' },
+  ] },
+];
+
+export function resolveDashboardNavigation(hash: string, session: DashboardSession, selectedCompanyId?: string) {
+  const { access, dispatchAllowed } = session;
+  const companyAllowed = canUseCompanies(access);
+  const grants = { shared: true, dispatch: dispatchAllowed, company: companyAllowed, root: access.roles.includes('root_admin') };
+  const groups = navigation.filter(group => grants[group.scope]);
+  const [path = '/', query] = (hash.slice(1) || '/').split('?');
+  const group = navigation.find(section => section.pages.some(page => page.path === path));
+  const page = group?.pages.find(item => item.path === path);
+  const requestedCompany = new URLSearchParams(query).get('company')?.toLowerCase();
+  const controlRoom = path === '/control-room';
+  const supportsCompany = (group?.scope === 'company' && path !== '/companies') || controlRoom;
+  const companyScoped = supportsCompany && !access.companyAccess.all && (!controlRoom || !dispatchAllowed || requestedCompany !== undefined);
+  const companyIds = companyAllowed ? access.companyAccess.companyIds : [];
+  const companyId = requestedCompany ?? (supportsCompany && (!controlRoom || companyScoped || access.companyAccess.all)
+    ? selectedCompanyId ?? (companyScoped ? companyIds[0] : undefined)
+    : undefined);
+  const invalidCompany = requestedCompany !== undefined && (
+    !supportsCompany || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestedCompany)
+    || (!access.companyAccess.all && !companyIds.includes(requestedCompany))
+  );
+  const denied = Boolean(group && (!grants[group.scope] || invalidCompany || (companyScoped && !companyId)));
+  return { groups, path, page, denied, companyId, readOnly: controlRoom && (companyScoped || !dispatchAllowed) };
+}
