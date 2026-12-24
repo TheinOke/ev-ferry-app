@@ -21,6 +21,9 @@ docker compose up --build --watch
 
 Copy the example only for first-time setup. Edit the local `.env` before starting if a port is in use or you are developing on a physical device. Compose Watch syncs source edits and rebuilds after package or configuration changes.
 
+To start just the API and its PostgreSQL dependencies, run `npm run dev` from
+the repository root. Docker Compose runs the API in watch mode.
+
 - Dashboard at [http://localhost:5173](http://localhost:5173).
 - API and database health at [http://localhost:3000/health](http://localhost:3000/health).
 - Expo Metro at port 8081. Open `exp://10.0.2.2:8081` in compatible Expo Go on the standard Android emulator.
@@ -42,6 +45,49 @@ set `ev_ferry.account_id` from the authenticated identity for each
 transaction with `set_config('ev_ferry.account_id', account_id, true)`. Database
 credentials belong to trusted services, and the API must derive the actor
 from verified authentication.
+
+### Staff accounts and sign-in preview
+
+Run staff provisioning as the database owner. Replace the example names and
+phone numbers with the staff members' E.164 numbers. For Company HR, pass the
+UUID of an existing active company. Repeating a grant for the same phone and role
+reuses the account. Assigning a role does not verify the phone.
+
+```sql
+SELECT ev_ferry.provision_staff_account('Root Administrator', '+12025550110', 'root_admin');
+SELECT ev_ferry.provision_staff_account('Dispatcher', '+12025550111', 'dispatcher');
+SELECT ev_ferry.provision_staff_account('Company HR', '+12025550112', 'company_hr', '<company UUID>');
+```
+
+Root is an application administrator and can perform dispatch and HR actions
+across companies. Dispatchers manage fleet and timetable records, retire records
+through `ev_ferry.retire_service_record`, and use the existing control room and
+SOS database operations. HR permissions apply to the companies on the user's
+active memberships. Company ride history is available through
+`ev_ferry.company_ride_history(company_id, 'today' | 'week' | 'month')` using
+Yangon time. The result includes company-covered rides and their recorded stops.
+
+Interactive Swagger documentation is at [http://localhost:3000/docs](http://localhost:3000/docs).
+The OpenAPI document is at [http://localhost:3000/openapi.json](http://localhost:3000/openapi.json).
+
+Set `ENABLE_SIGN_IN_PREVIEW=true` and `SIGN_IN_PREVIEW_SECRET` in the local `.env`
+file, then rebuild and recreate the API container. Generate the 64-character hex
+secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Use the same secret on each local API instance that shares a database.
+
+1. Send `{"phone":"+12025550110"}` to `POST /auth/sign-in`. An existing account
+   with an active role receives `200` with a six-digit `otp` string. Codes expire
+   after five minutes. A second request before expiry receives `429`.
+2. Send the same `phone` and the `otp` string to `POST /auth/verify-otp`. A valid
+   code is consumed once and returns a signed Bearer access token valid for 15
+   minutes. Invalid, expired, used, or exhausted codes return `401`. Each code
+   accepts up to five verification attempts.
+
+The token contains the account ID (`sub`), `roles`, and `companyAccess` with an
+`all` flag for root administrators and `companyIds` for active HR memberships.
+The routes run only with `NODE_ENV=development` or `test`. Preview codes are
+returned in the response for local testing. Verified preview codes do not mark a
+phone as verified or activate a pending HR rider enrollment.
 
 Run database tests against the isolated PostgreSQL 17 container. Its test
 data is disposable and separate from the development volume.

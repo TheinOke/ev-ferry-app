@@ -26,6 +26,9 @@ services:
       PGUSER: ev_ferry_api
       PGPASSWORD: ${EV_FERRY_API_PASSWORD:-ev_ferry_api_dev}
       PORT: "3000"
+      NODE_ENV: development
+      ENABLE_SIGN_IN_PREVIEW: ${ENABLE_SIGN_IN_PREVIEW:-false}
+      SIGN_IN_PREVIEW_SECRET: ${SIGN_IN_PREVIEW_SECRET:-}
     ports:
       - "${API_PORT:-3000}:3000"
     depends_on:
