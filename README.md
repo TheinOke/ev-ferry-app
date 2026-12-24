@@ -113,6 +113,18 @@ The Companies page lists active companies by name. Root administrators can
 select any company, and Company HR can select only assigned companies. Reloading
 the page ends the browser session.
 
+The **Lines** dashboard page is available to Root administrators and dispatchers.
+It provides search, status filters, pagination, create, view, edit, and retirement.
+The [Swagger UI](http://localhost:3000/docs) documents the five protected `/lines`
+endpoints. Retirement preserves the line and its history and returns `409` when
+the line still has an active route.
+
+The **Stops** dashboard page provides the same management controls and a Leaflet
+location picker with a movable pin and numeric coordinate entry. Once a stop has
+been referenced by a route, rider assignment, or dated departure, its coordinates
+are locked. Active references block retirement with `409`. The five `/stops`
+endpoints and their models are documented in Swagger.
+
 Run database tests against the isolated PostgreSQL 17 container. Its test
 data is disposable and separate from the development volume.
 

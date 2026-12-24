@@ -1,23 +1,13 @@
 import type { AccessToken, AccountAccess } from '../../Models/AccountAccess';
 import type { Company } from '../../Models/Company';
+import { requestApi } from './request';
 
-export class AuthRequestError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
+export { ApiRequestError as AuthRequestError } from './request';
 
 async function request<T>(path: string, options: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/auth${path}`, { ...options, cache: 'no-store' });
-  } catch {
-    throw new AuthRequestError(0, 'Could not reach the sign-in service. Try again.');
-  }
-  if (!response.ok) {
-    const body: { error?: string } | null = await response.json().catch(() => null);
-    throw new AuthRequestError(response.status, body?.error ?? 'The sign-in service is unavailable.');
-  }
+  const response = await requestApi(`/auth${path}`, options, {
+    network: 'Could not reach the sign-in service. Try again.', failure: 'The sign-in service is unavailable.',
+  });
   return response.json() as Promise<T>;
 }
 

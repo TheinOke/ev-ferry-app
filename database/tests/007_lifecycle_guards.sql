@@ -30,6 +30,7 @@ RESET ROLE;
 UPDATE bookings SET status = 'expired' WHERE status = 'held';
 SET LOCAL ROLE ev_ferry_api;
 SELECT replace_departure_assignment(:'run', :'replacement_bus', :'driver');
+SELECT retire_service_record('route_patterns', :'pattern');
 SELECT retire_service_record('lines', :'line');
 RESET ROLE;
 DO $$

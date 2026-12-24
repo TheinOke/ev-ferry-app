@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { createAuthRouter } from './auth.route.js';
 import { createDocumentationRouter } from './documentation.route.js';
 import { createHealthRouter } from './health.route.js';
+import { createLineRouter } from './line.route.js';
+import { createStopRouter } from './stop.route.js';
 
 export function createRouter(database: Pool): Router {
   const router = Router();
@@ -14,7 +16,10 @@ export function createRouter(database: Pool): Router {
     if (!secret || !/^[a-f0-9]{64}$/i.test(secret)) {
       throw new Error('SIGN_IN_PREVIEW_SECRET must contain 64 hexadecimal characters');
     }
-    router.use('/auth', createAuthRouter(database, Buffer.from(secret, 'hex')));
+    const key = Buffer.from(secret, 'hex');
+    router.use('/auth', createAuthRouter(database, key));
+    router.use('/lines', createLineRouter(database, key));
+    router.use('/stops', createStopRouter(database, key));
   }
   return router;
 }

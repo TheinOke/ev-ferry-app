@@ -10,6 +10,8 @@ import { canUseCompanies, getAuthErrorMessage } from '../utility/accountAccess';
 import { apiHealthLabel } from '../utility/apiHealthLabel';
 import { resolveDashboardNavigation } from '../utility/dashboardNavigation';
 import { Companies } from './Companies';
+import { Lines } from './Lines';
+import { Stops } from './Stops';
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR' };
 
@@ -55,6 +57,8 @@ function DashboardDestination({ route, session, companyName }: {
   </section>;
 
   if (route.path === '/') return <Overview session={session} />;
+  if (route.path === '/lines') return <Lines token={session.token} />;
+  if (route.path === '/stops') return <Stops token={session.token} />;
 
   return <section className="workspace-panel dashboard-destination">
     <h2>{route.page.label}</h2>
