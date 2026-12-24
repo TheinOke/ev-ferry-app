@@ -8,7 +8,7 @@ export function createAuthController(service: ReturnType<typeof createAuthServic
       if (result.status === 'ineligible') {
         response.status(403).json({ error: 'Sign-in unavailable for this phone number' });
       } else if (result.status === 'limited') {
-        response.status(429).json({ error: 'Wait for the current code to expire before requesting another' });
+        response.status(429).json({ error: 'Use the current code or wait for it to expire before requesting another' });
       } else {
         response.json({ otp: result.otp });
       }
@@ -30,5 +30,14 @@ export function createAuthController(service: ReturnType<typeof createAuthServic
     }
   };
 
-  return { signIn, verifyOtp };
+  const signOut: RequestHandler = async (_request, response) => {
+    try {
+      await service.signOut(response.locals.verifiedAccessToken);
+      response.json({ signedOut: true });
+    } catch {
+      response.status(503).json({ error: 'Sign-out temporarily unavailable' });
+    }
+  };
+
+  return { signIn, verifyOtp, signOut };
 }

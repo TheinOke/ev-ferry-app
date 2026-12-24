@@ -36,3 +36,6 @@ export const verifyOtp = (phone: string, otp: string) => postJson<AccessToken>('
 export const getAccountAccess = (token: string) => authorizedRequest<AccountAccess>('/me', token);
 export const checkDispatchAccess = (token: string) => authorizedRequest<{ allowed: true }>('/dispatch-access', token);
 export const getCompanies = (token: string) => authorizedRequest<{ companies: Company[] }>('/companies', token);
+export const signOut = (token: string) => request<{ signedOut: true }>('/sign-out', {
+  method: 'POST', headers: { Authorization: `Bearer ${token}` },
+});

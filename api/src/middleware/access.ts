@@ -1,11 +1,8 @@
 import type { RequestHandler } from 'express';
 import type { AccountAccess } from '../repositories/auth.repository.js';
-import { uuidPattern } from '../utils/access-token.js';
+import { uuidPattern, type VerifiedAccessToken } from '../utils/access-token.js';
 
-export function authenticateAccess(
-  verify: (token: string) => Promise<AccountAccess | null>,
-  getAccess: (accountId: string) => Promise<AccountAccess | null>,
-): RequestHandler {
+export function verifyBearerToken(verify: (token: string) => Promise<VerifiedAccessToken | null>): RequestHandler {
   return async (request, response, next) => {
     response.set('Cache-Control', 'no-store');
     const token = /^Bearer +([^\s,]+)$/i.exec(request.get('authorization') ?? '')?.[1];
@@ -15,8 +12,28 @@ export function authenticateAccess(
       return;
     }
 
+    response.locals.verifiedAccessToken = claims;
+    next();
+  };
+}
+
+export function authenticateAccess(
+  getAccess: (accountId: string) => Promise<AccountAccess | null>,
+  isRevoked: (accountId: string, tokenId: string) => Promise<boolean>,
+): RequestHandler {
+  return async (_request, response, next) => {
+    const claims: VerifiedAccessToken | undefined = response.locals.verifiedAccessToken;
+    if (!claims) {
+      response.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'A valid Bearer token is required' });
+      return;
+    }
+
     let current: AccountAccess | null;
     try {
+      if (await isRevoked(claims.sub, claims.tokenId)) {
+        response.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'This access token has been revoked' });
+        return;
+      }
       current = await getAccess(claims.sub);
     } catch {
       response.status(503).json({ error: 'Account access temporarily unavailable' });

@@ -60,7 +60,7 @@ export const openApi = {
           ...authErrors,
           200: { description: 'Six-digit code valid for five minutes', content: json(object({ otp })) },
           403: error('Phone number is ineligible'),
-          429: error('An unexpired challenge already exists for this phone'),
+          429: error('An unused, unexpired challenge already exists for this phone'),
         },
       },
     },
@@ -78,6 +78,18 @@ export const openApi = {
             expiresIn: { type: 'integer', example: 900, description: 'Token lifetime in seconds' },
           })) },
           401: error('Code is invalid, expired, used, or out of attempts'),
+        },
+      },
+    },
+    '/auth/sign-out': {
+      post: {
+        tags: ['Authentication preview'], security,
+        summary: 'Sign out and revoke the current Bearer token',
+        responses: {
+          200: { description: 'Token revoked', content: json(object({ signedOut: { type: 'boolean', enum: [true] } })) },
+          401: error('A valid Bearer token is required'),
+          404: { description: 'The sign-in preview is disabled' },
+          503: error('Sign-out temporarily unavailable'),
         },
       },
     },

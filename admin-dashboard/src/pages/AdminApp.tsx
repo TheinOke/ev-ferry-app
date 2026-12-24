@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AuthRequestError } from '../ApiRequests/internal/auth';
+import { AuthRequestError, signOut } from '../ApiRequests/internal/auth';
 import type { DashboardSession } from '../Models/AccountAccess';
 import { loadDashboardSession } from '../utility/accountAccess';
 import { Dashboard } from './Dashboard';
@@ -50,7 +50,15 @@ export function AdminApp() {
   }, [token, expiresAt]);
 
   return session ? <Dashboard session={session} onSignOut={() => {
+    const token = session.token;
     setSession(null);
-    setNotice('You signed out.');
+    setNotice('Signing out…');
+    void signOut(token).then(() => {
+      setNotice('You signed out.');
+    }).catch(error => {
+      setNotice(error instanceof AuthRequestError && error.status === 401
+        ? 'You signed out.'
+        : 'You signed out of this browser. Server sign-out could not be confirmed.');
+    });
   }} /> : <SignIn notice={notice} onSignIn={setSession} />;
 }

@@ -77,7 +77,9 @@ Use the same secret on each local API instance that shares a database.
 
 1. Send `{"phone":"+12025550110"}` to `POST /auth/sign-in`. An existing account
    with an active role receives `200` with a six-digit `otp` string. Codes expire
-   after five minutes. A second request before expiry receives `429`.
+   after five minutes. A second request while a code is unused and unexpired
+   receives `429`. After successful verification, a new code can be requested
+   immediately, including after sign-out.
 2. Send the same `phone` and the `otp` string to `POST /auth/verify-otp`. A valid
    code is consumed once and returns a signed Bearer access token valid for 15
    minutes. Invalid, expired, used, or exhausted codes return `401`. Each code
@@ -98,6 +100,11 @@ on each protected request. New grants require a fresh token.
 The API reads `SIGN_IN_PREVIEW_SECRET` from `.env` to sign and verify access
 tokens. Local `SWAGGER_*_BEARER_TOKEN` values are optional copies for testing and
 expire after 15 minutes. Paste a fresh access token into Swagger after expiry.
+
+With an authorized Bearer token, `POST /auth/sign-out` revokes that token until
+its original expiry. The response is `200` with `{"signedOut":true}`, and
+subsequent protected requests with the same token receive `401`. The dashboard
+calls this endpoint when you select Sign out.
 
 You can also test the same flow at the [admin dashboard](http://localhost:5173).
 Request a code with a staff phone number, enter the displayed development code,

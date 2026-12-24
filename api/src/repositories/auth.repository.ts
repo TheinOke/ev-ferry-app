@@ -10,6 +10,15 @@ export interface AccountAccess {
 
 export function createAuthRepository(database: Pool) {
   return {
+    async isRevoked(accountId: string, tokenId: string): Promise<boolean> {
+      const { rows } = await database.query<{ revoked: boolean }>(
+        'SELECT ev_ferry.is_access_token_revoked($1, $2) AS revoked', [accountId, tokenId],
+      );
+      return rows[0].revoked;
+    },
+    async revoke(accountId: string, tokenId: string, expiresAt: Date): Promise<void> {
+      await database.query('SELECT ev_ferry.revoke_access_token($1, $2, $3)', [accountId, tokenId, expiresAt]);
+    },
     async listCompanies(access: AccountAccess): Promise<Array<{ id: string; name: string }>> {
       const client = await database.connect();
       try {
