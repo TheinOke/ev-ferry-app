@@ -1,0 +1,7 @@
+.git
+database
+**/node_modules
+**/dist
+**/.expo
+**/.env*
+docs

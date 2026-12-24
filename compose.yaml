@@ -1,0 +1,137 @@
+name: ev-ferry-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ev_ferry
+      POSTGRES_USER: ev_ferry
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ev_ferry_dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ev_ferry -d ev_ferry"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      args:
+        APP_DIR: api
+    environment:
+      PGHOST: db
+      PGDATABASE: ev_ferry
+      PGUSER: ev_ferry_api
+      PGPASSWORD: ${EV_FERRY_API_PASSWORD:-ev_ferry_api_dev}
+      PORT: "3000"
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    develop:
+      watch:
+        - action: sync
+          path: ./api/src
+          target: /app/src
+        - action: rebuild
+          path: ./api
+          ignore:
+            - src/
+            - node_modules/
+            - dist/
+
+  admin-dashboard:
+    build:
+      context: .
+      args:
+        APP_DIR: admin-dashboard
+    environment:
+      API_PROXY_TARGET: http://api:3000
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-5173}:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync
+          path: ./admin-dashboard/src
+          target: /app/src
+        - action: rebuild
+          path: ./admin-dashboard
+          ignore:
+            - src/
+            - node_modules/
+            - dist/
+
+  mobile:
+    build:
+      context: .
+      args:
+        APP_DIR: mobile
+    command: ["sh", "-c", "exec npm run dev -- --port \"$$EXPO_PORT\""]
+    environment:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://10.0.2.2:3000}
+      REACT_NATIVE_PACKAGER_HOSTNAME: ${EXPO_ADVERTISE_HOST:-10.0.2.2}
+      EXPO_PORT: ${EXPO_PORT:-8081}
+    ports:
+      - "${EXPO_PORT:-8081}:${EXPO_PORT:-8081}"
+    develop:
+      watch:
+        - action: sync
+          path: ./mobile/App.tsx
+          target: /app/App.tsx
+        - action: rebuild
+          path: ./mobile
+          ignore:
+            - App.tsx
+            - node_modules/
+            - .expo/
+
+  db-migrate:
+    image: postgres:17-alpine
+    command: ["sh", "/database/migrate.sh"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ev_ferry
+      PGUSER: ev_ferry
+      PGPASSWORD: ${POSTGRES_PASSWORD:-ev_ferry_dev}
+      EV_FERRY_API_PASSWORD: ${EV_FERRY_API_PASSWORD:-ev_ferry_api_dev}
+    volumes:
+      - ./database:/database:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db-test:
+    profiles: [test]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ev_ferry_test
+      POSTGRES_USER: ev_ferry
+      POSTGRES_PASSWORD: ev_ferry_test_only
+      PGDATABASE: ev_ferry_test
+      PGUSER: ev_ferry
+      EV_FERRY_API_PASSWORD: ev_ferry_test_api_only
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./database:/database:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ev_ferry -d ev_ferry_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:

@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "EV Ferry",
+    "slug": "ev-ferry",
+    "version": "0.1.0",
+    "platforms": ["android"]
+  }
+}
