@@ -1,9 +1,13 @@
+/** Provides shared HTTP request and error handling for internal API clients. */
+/** Represents an API request failure with an HTTP status and displayable message. */
 export class ApiRequestError extends Error {
+  /** Initializes the request error with its status and message. */
   constructor(readonly status: number, message: string) {
     super(message);
   }
 }
 
+/** Sends a request through the API proxy, disables caching, and converts network and HTTP failures into API errors. */
 export async function requestApi(path: string, options: RequestInit, messages = {
   network: 'Could not reach the API. Try again.', failure: 'The API is temporarily unavailable.',
 }): Promise<Response> {

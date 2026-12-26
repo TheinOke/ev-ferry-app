@@ -1,3 +1,5 @@
+/** Provides the shared accessible availability switch for dispatch resources. */
+/** Renders an accessible switch and reports the next availability value when activated. */
 export function AvailabilityToggle({ available, disabled, label, onChange }: {
   available: boolean;
   disabled?: boolean;

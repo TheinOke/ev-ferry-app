@@ -1,3 +1,4 @@
+/** Manages dated departures, their assignments, publication, cancellation, and detail views. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { cancelDeparture, getDeparture, listDepartures, publishDeparture, reassignDeparture } from '../ApiRequests/internal/schedules';
 import type { Bus } from '../Models/Bus';
@@ -11,6 +12,7 @@ const pageSize=25;
 const activeStatuses=['draft','published','running'];
 type DepartureAction={kind:'view'|'reassign'|'cancel'|'publish';record:Departure};
 
+/** Displays filtered departures and manages their detail, reassignment, publication, and cancellation actions. */
 export function DeparturesPanel({token,routes,buses,drivers,timetable,clearTimetable,revision,onChanged,requestedDeparture}: {
   token:string;routes:Route[];buses:Bus[];drivers:Driver[];
   timetable:{id:string;name:string}|null;clearTimetable:()=>void;revision:number;onChanged:()=>void;
@@ -27,7 +29,9 @@ export function DeparturesPanel({token,routes,buses,drivers,timetable,clearTimet
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
   const actionPanel=useRef<HTMLElement>(null);
+  /** Looks up the assigned bus display name and provides a fallback when unavailable. */
   const busName=(id:string|null)=>buses.find(b=>b.id===id)?.fleetNumber??(id?'Previously assigned bus':'—');
+  /** Looks up the assigned driver display name and provides a fallback when unavailable. */
   const driverName=(id:string|null)=>drivers.find(d=>d.id===id)?.fullName??(id?'Previously assigned driver':'—');
 
   useEffect(()=>{
@@ -56,6 +60,7 @@ export function DeparturesPanel({token,routes,buses,drivers,timetable,clearTimet
   useEffect(()=>{
     if(action) actionPanel.current?.scrollIntoView({block:'nearest'});
   },[action]);
+  /** Loads a departure and falls back to view mode when the requested action is invalid for its current status. */
   async function open(kind:DepartureAction['kind'],id:string){
     setBusy(true);setAction(null);setActionError('');setNotice('');
     try{
@@ -65,6 +70,7 @@ export function DeparturesPanel({token,routes,buses,drivers,timetable,clearTimet
     }catch(reason){setActionError(getAuthErrorMessage(reason));}
     finally{setBusy(false);}
   }
+  /** Runs a departure mutation, displays the updated record, and refreshes related listings. */
   async function perform(operation:()=>Promise<Departure>,message:string){
     setBusy(true);setActionError('');setNotice('');
     try{const updated=await operation();setAction({kind:'view',record:updated});setNotice(message);setReload(value=>value+1);onChanged();}
@@ -131,6 +137,7 @@ export function DeparturesPanel({token,routes,buses,drivers,timetable,clearTimet
   </section>;
 }
 
+/** Collects a changed bus and driver assignment from eligible resources. */
 function ReassignForm({record,buses,drivers,busy,onSave,onCancel}:{
   record:Departure;buses:Bus[];drivers:Driver[];busy:boolean;onSave:(bus:string,driver:string)=>void;onCancel:()=>void;
 }){
@@ -145,6 +152,7 @@ function ReassignForm({record,buses,drivers,busy,onSave,onCancel}:{
       <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button></div>
   </form>;
 }
+/** Collects regular seat allocation within the assigned bus capacity before publication. */
 function PublishForm({record,buses,busy,onSave,onCancel}:{
   record:Departure;buses:Bus[];busy:boolean;onSave:(seats:number)=>void;onCancel:()=>void;
 }){

@@ -1,3 +1,4 @@
+/** Configures Vite with React, Tailwind CSS, and a development proxy for API requests. */
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';

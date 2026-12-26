@@ -1,3 +1,4 @@
+/** Provides the dispatch workspace for searching and managing buses. */
 import { createBus, getBus, listBuses, retireBus, updateBus } from '../ApiRequests/internal/buses';
 import { AvailabilityToggle } from '../components/AvailabilityToggle';
 import { BusForm } from '../components/BusForm';
@@ -7,6 +8,7 @@ import { useRecordManagement } from '../utility/useRecordManagement';
 const busApi = { list: listBuses, get: getBus, create: createBus, update: updateBus, retire: retireBus,
   label: (bus: Bus) => bus.fleetNumber };
 
+/** Displays bus filters, paginated records, availability controls, and management actions. */
 export function Buses({ token }: { token: string }) {
   const { search, setSearch, query, setQuery, result, loading, listError, action, actionError, busy, notice,
     actionHeading, submitSearch, add, open, save, updateFields, retire, cancelAction, refresh, pages } = useRecordManagement(token, busApi);

@@ -1,3 +1,4 @@
+/** Shares filtering, pagination, and record management state across dispatch pages. */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ServiceType } from '../Models/Schedule';
 import { getAuthErrorMessage } from './accountAccess';
@@ -19,6 +20,7 @@ interface ManagementApi<T, Input> {
 
 const pageSize = 25;
 
+/** Manages record lists, filters, action state, mutations, feedback, and pagination. */
 export function useRecordManagement<T extends RecordItem, Input>(token: string, api: ManagementApi<T, Input>) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState<RecordQuery>({ search: '', status: 'active', page: 1, pageSize });
@@ -54,13 +56,17 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     return () => request.abort();
   }, [api, token, query, revision]);
 
+  /** Applies the trimmed search term and returns the list to the first page. */
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setQuery(current => ({ ...current, search: search.trim(), page: 1 }));
   }
+  /** Triggers a reload of the current record list. */
   function refresh() { setRevision(current => current + 1); }
+  /** Opens the create action and clears previous feedback. */
   function add() { setAction({ kind: 'create' }); setActionError(''); setNotice(''); }
 
+  /** Loads the latest record before opening the requested action, using view mode for retired records. */
   async function open(kind: 'view' | 'edit' | 'retire' | 'custom', id: string) {
     setBusy(true); setActionError(''); setNotice(''); setAction(null);
     try {
@@ -70,6 +76,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     finally { setBusy(false); }
   }
 
+  /** Creates or updates the selected record, reports the result, and refreshes the list. */
   async function save(values: Input, updateValues: Partial<Input> = values) {
     if (!action || (action.kind !== 'create' && action.kind !== 'edit')) return;
     setBusy(true); setActionError('');
@@ -81,6 +88,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     finally { setBusy(false); }
   }
 
+  /** Applies a partial update directly to a record and refreshes the list. */
   async function updateFields(id: string, values: Partial<Input>, message: (record: T) => string) {
     if (busy || action) return;
     setBusy(true); setActionError(''); setNotice('');
@@ -92,6 +100,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     finally { setBusy(false); }
   }
 
+  /** Retires the selected record and refreshes the list after success. */
   async function retire() {
     if (action?.kind !== 'retire') return;
     setBusy(true); setActionError('');
@@ -103,6 +112,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     finally { setBusy(false); }
   }
 
+  /** Runs the selected custom operation and reports its result before refreshing. */
   async function completeCustomAction(operation: (record: T) => Promise<T>, message: (record: T) => string) {
     if (busy || action?.kind !== 'custom') return;
     setBusy(true); setActionError(''); setNotice('');
@@ -113,6 +123,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     } catch (error) { setActionError(getAuthErrorMessage(error)); }
     finally { setBusy(false); }
   }
+  /** Closes the active action and clears its error. */
   function cancelAction() { setAction(null); setActionError(''); }
 
   return { search, setSearch, query, setQuery, result, loading, listError, action, actionError, busy, notice,

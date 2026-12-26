@@ -1,9 +1,11 @@
+/** Generates departures from a weekly timetable and displays the per-date generation results. */
 import { useState, type FormEvent } from 'react';
 import { generateDepartures } from '../ApiRequests/internal/schedules';
 import type { GenerateDeparturesResponse, WeeklyTimetable } from '../Models/Schedule';
 import { getAuthErrorMessage } from '../utility/accountAccess';
 import { localDate, serviceWindowBounds, serviceWindowLabel } from '../utility/scheduleFormats';
 
+/** Renders a date-range form and the generation summary and results for the selected timetable. */
 export function GenerateDeparturesForm({ token, timetable, onGenerated, onViewDeparture, onClose }: {
   token:string; timetable:WeeklyTimetable; onGenerated:()=>void; onViewDeparture:(id:string)=>void; onClose:()=>void;
 }) {
@@ -15,6 +17,7 @@ export function GenerateDeparturesForm({ token, timetable, onGenerated, onViewDe
   const configured=!!serviceWindowBounds(timetable);
   const validRange=!!startDate&&!!endDate&&endDate>=startDate&&Date.parse(endDate)-Date.parse(startDate)<=365*86400000;
   const valid=configured&&validRange;
+  /** Validates the date range, requests departure generation, and reports its results. */
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();if(!valid||busy)return;
     setBusy(true);setError('');setResult(null);

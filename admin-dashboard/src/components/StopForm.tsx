@@ -1,7 +1,9 @@
+/** Collects stop details and synchronizes map selections with coordinate inputs. */
 import { useCallback, useState, type FormEvent } from 'react';
 import type { CreateStopRequest, Stop } from '../Models/Stop';
 import { StopLocationMap, type StopCoordinates } from './StopLocationMap';
 
+/** Validates coordinate input and returns a numeric position or null. */
 function parsePosition(latitude: string, longitude: string): StopCoordinates | null {
   if (!latitude.trim() || !longitude.trim()) return null;
   const lat = Number(latitude);
@@ -17,6 +19,7 @@ interface StopFormProps {
   onCancel: () => void;
 }
 
+/** Renders stop fields and map selection, respecting existing location protection. */
 export function StopForm({ stop, busy, onSave, onCancel }: StopFormProps) {
   const [name, setName] = useState(stop?.name ?? '');
   const [latitude, setLatitude] = useState(stop ? stop.latitude.toFixed(6) : '');
@@ -26,11 +29,13 @@ export function StopForm({ stop, busy, onSave, onCancel }: StopFormProps) {
   const locationLocked = stop?.locationLocked ?? false;
   const position = parsePosition(latitude, longitude);
 
+  /** Updates both coordinate inputs to six decimal places using the selected map position. */
   const selectLocation = useCallback((location: StopCoordinates) => {
     setLatitude(location.latitude.toFixed(6));
     setLongitude(location.longitude.toFixed(6));
   }, []);
 
+  /** Validates the stop and coordinates, then submits the normalized details. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !name.trim() || !position) return;

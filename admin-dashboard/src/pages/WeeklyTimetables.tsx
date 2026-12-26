@@ -1,3 +1,4 @@
+/** Coordinates weekly timetable management, departure generation, and dated departure browsing. */
 import { useRef, useState } from 'react';
 import { createTimetable, getTimetable, listTimetables, retireTimetable, updateTimetable } from '../ApiRequests/internal/schedules';
 import { WeeklyTimetableForm } from '../components/WeeklyTimetableForm';
@@ -12,6 +13,7 @@ import { serviceWindowBounds, serviceWindowLabel, weekdayText } from '../utility
 const timetableApi={list:listTimetables,get:getTimetable,create:createTimetable,update:updateTimetable,retire:retireTimetable,
   label:(t:WeeklyTimetable)=>t.routeName+' timetable'};
 
+/** Displays timetable management and coordinates the associated dated departures panel. */
 export function WeeklyTimetables({ token }: {token:string}) {
   const {search,setSearch,query,setQuery,result,loading,listError,action,actionError,busy,notice,
     actionHeading,submitSearch,add,open,save,retire,cancelAction,refresh,pages}=useRecordManagement(token,timetableApi);
@@ -20,12 +22,16 @@ export function WeeklyTimetables({ token }: {token:string}) {
   const [departureRevision,setDepartureRevision]=useState(0);
   const departuresSection=useRef<HTMLDivElement>(null);
   const [requestedDeparture,setRequestedDeparture]=useState<{id:string;key:number}|null>(null);
+  /** Looks up the assigned bus display name and provides a fallback when unavailable. */
   const busName=(id:string)=>directory.data?.buses.find(bus=>bus.id===id)?.fleetNumber??'Previously assigned bus';
+  /** Looks up the assigned driver display name and provides a fallback when unavailable. */
   const driverName=(id:string)=>directory.data?.drivers.find(driver=>driver.id===id)?.fullName??'Previously assigned driver';
+  /** Filters the departures panel to the selected weekly timetable. */
   function selectDepartures(record:WeeklyTimetable) {
     setTimetable({id:record.id,name:record.routeName+' · '+weekdayText(record.weekdays)});
     setDepartureRevision(value=>value+1);
   }
+  /** Selects the timetable's departures and refreshes the timetable records after generation. */
   function generated(record:WeeklyTimetable) {selectDepartures(record);refresh();}
   return <section aria-labelledby="weekly-title">
     <div className="line-page-header"><h2 id="weekly-title" className="dashboard-page-title">Weekly timetables</h2>

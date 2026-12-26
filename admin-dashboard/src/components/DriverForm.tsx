@@ -1,3 +1,4 @@
+/** Provides driver details and dedicated registered phone number change forms. */
 import { useState, type FormEvent } from 'react';
 import type { CreateDriverRequest, Driver, UpdateDriverRequest } from '../Models/Driver';
 import { AvailabilityToggle } from './AvailabilityToggle';
@@ -11,6 +12,7 @@ interface DriverFormProps {
   onCancel: () => void;
 }
 
+/** Renders create and edit fields while respecting registered phone and running assignment constraints. */
 export function DriverForm({ driver, busy, onSave, onCancel }: DriverFormProps) {
   const [fullName, setFullName] = useState(driver?.fullName ?? '');
   const [phone, setPhone] = useState(driver?.phone ?? '');
@@ -19,6 +21,7 @@ export function DriverForm({ driver, busy, onSave, onCancel }: DriverFormProps) 
   const running = driver?.runningAssignmentLocked ?? false;
   const valid = fullName.trim() && (driver || internationalPhone.test(phone.trim()));
 
+  /** Validates driver details and submits create and update fields while respecting assignment locks. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !valid) return;
@@ -61,6 +64,7 @@ export function DriverForm({ driver, busy, onSave, onCancel }: DriverFormProps) 
   </form>;
 }
 
+/** Validates and confirms the replacement registered phone number under the account's change restrictions. */
 export function DriverPhoneForm({ driver, busy, onSave, onCancel }: {
   driver: Driver;
   busy: boolean;
@@ -72,6 +76,7 @@ export function DriverPhoneForm({ driver, busy, onSave, onCancel }: {
   const locked = driver.runningAssignmentLocked || !driver.phoneChangeAllowed;
   const valid = internationalPhone.test(phone.trim()) && phone.trim() !== driver.phone;
 
+  /** Submits the trimmed replacement phone only when valid, permitted, and confirmed. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!busy && !locked && valid && confirmed) onSave(phone.trim());

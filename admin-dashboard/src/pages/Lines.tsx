@@ -1,3 +1,4 @@
+/** Provides the dispatch workspace for creating, editing, viewing, and retiring lines. */
 import { createLine, getLine, listLines, retireLine, updateLine } from '../ApiRequests/internal/lines';
 import { LineForm } from '../components/LineForm';
 import type { Line, ListLinesQuery } from '../Models/Line';
@@ -6,6 +7,7 @@ import { useRecordManagement } from '../utility/useRecordManagement';
 const lineApi = { list: listLines, get: getLine, create: createLine, update: updateLine, retire: retireLine,
   label: (line: Line) => line.code };
 
+/** Displays line filters, records, and management forms. */
 export function Lines({ token }: { token: string }) {
   const { search, setSearch, query, setQuery, result, loading, listError, action, actionError, busy, notice,
     actionHeading, submitSearch, add, open, save, retire, cancelAction, refresh, pages } = useRecordManagement(token, lineApi);

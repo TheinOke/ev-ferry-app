@@ -1,3 +1,4 @@
+/** Owns the authenticated application session and controls the sign-in and dashboard views. */
 import { useEffect, useState } from 'react';
 import { AuthRequestError, signOut } from '../ApiRequests/internal/auth';
 import type { DashboardSession } from '../Models/AccountAccess';
@@ -5,6 +6,7 @@ import { loadDashboardSession } from '../utility/accountAccess';
 import { Dashboard } from './Dashboard';
 import { SignIn } from './SignIn';
 
+/** Renders the sign-in page or dashboard while monitoring session expiry and permission changes. */
 export function AdminApp() {
   const [session, setSession] = useState<DashboardSession | null>(null);
   const [notice, setNotice] = useState('');
@@ -16,6 +18,7 @@ export function AdminApp() {
     let active = true;
     let checking = false;
 
+    /** Clears the current session once and displays the supplied sign-in notice. */
     function endSession(message: string) {
       if (!active) return;
       active = false;
@@ -23,6 +26,7 @@ export function AdminApp() {
       setNotice(message);
     }
 
+    /** Revalidates session permissions and ends the session when access is revoked. */
     async function refreshAccess() {
       if (checking || !token || !expiresAt || !active) return;
       checking = true;

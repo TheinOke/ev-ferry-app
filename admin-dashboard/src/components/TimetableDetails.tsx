@@ -1,3 +1,4 @@
+/** Displays a weekly timetable, its assigned resources, and scheduled route stops. */
 import type { Bus } from '../Models/Bus';
 import type { Driver } from '../Models/Driver';
 import type { WeeklyTimetable } from '../Models/Schedule';
@@ -5,6 +6,7 @@ import { serviceWindowLabel, weekdayText } from '../utility/scheduleFormats';
 import { useRouteHistory } from '../utility/useRouteHistory';
 import { RouteMap } from './RouteMap';
 
+/** Displays the assigned resources, service window, weekdays, stop times, and matching route version map. */
 export function TimetableDetails({ token, timetable, buses, drivers, onClose }: {
   token:string; timetable:WeeklyTimetable; buses:Bus[]; drivers:Driver[]; onClose:()=>void;
 }) {

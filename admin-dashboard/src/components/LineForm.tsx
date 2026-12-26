@@ -1,3 +1,4 @@
+/** Collects the editable fields of a transport line. */
 import { useState, type FormEvent } from 'react';
 import type { CreateLineRequest, Line } from '../Models/Line';
 
@@ -8,11 +9,13 @@ interface LineFormProps {
   onCancel: () => void;
 }
 
+/** Renders line creation and editing fields with save and cancel controls. */
 export function LineForm({ line, busy, onSave, onCancel }: LineFormProps) {
   const [code, setCode] = useState(line?.code ?? '');
   const [name, setName] = useState(line?.name ?? '');
   const [description, setDescription] = useState(line?.description ?? '');
 
+  /** Validates and normalizes the line fields before saving. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!busy && code.trim() && name.trim()) onSave({ code: code.trim(), name: name.trim(), description: description.trim() || null });

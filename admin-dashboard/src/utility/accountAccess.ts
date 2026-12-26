@@ -1,10 +1,13 @@
+/** Checks account permissions and builds authenticated dashboard sessions. */
 import { AuthRequestError, checkDispatchAccess, getAccountAccess } from '../ApiRequests/internal/auth';
 import type { AccountAccess, DashboardSession } from '../Models/AccountAccess';
 
+/** Determines whether the account can access the company workspace. */
 export function canUseCompanies(access: AccountAccess) {
   return access.companyAccess.all || (access.roles.includes('company_hr') && access.companyAccess.companyIds.length > 0);
 }
 
+/** Loads account permissions, checks dispatch access, and rejects accounts without dashboard access. */
 export async function loadDashboardSession(token: string, expiresAt: number): Promise<DashboardSession> {
   const access = await getAccountAccess(token);
   let dispatchAllowed = false;
@@ -22,6 +25,7 @@ export async function loadDashboardSession(token: string, expiresAt: number): Pr
   return { token, expiresAt, access, dispatchAllowed };
 }
 
+/** Returns the API error message or a generic fallback for unexpected errors. */
 export function getAuthErrorMessage(error: unknown) {
   return error instanceof AuthRequestError ? error.message : 'Something went wrong. Try again.';
 }

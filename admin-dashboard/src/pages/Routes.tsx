@@ -1,3 +1,4 @@
+/** Provides route management with line and stop reference data and route version details. */
 import { createRoute, getRoute, listRoutes, retireRoute, updateRoute } from '../ApiRequests/internal/schedules';
 import { RouteForm } from '../components/RouteForm';
 import { RouteDetails } from '../components/RouteDetails';
@@ -7,6 +8,7 @@ import { serviceLabels, serviceWindowLabel } from '../utility/scheduleFormats';
 import type { Route, ServiceType } from '../Models/Schedule';
 
 const routeApi = {list:listRoutes,get:getRoute,create:createRoute,update:updateRoute,retire:retireRoute,label:(route:Route)=>route.name};
+/** Displays route records and coordinates their management with the reference directory. */
 export function Routes({ token }: {token:string}) {
   const state=useRecordManagement(token,routeApi);
   const {search,setSearch,query,setQuery,result,loading,listError,action,actionError,busy,notice,

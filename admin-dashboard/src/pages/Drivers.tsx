@@ -1,3 +1,4 @@
+/** Provides driver management, availability controls, and phone number changes. */
 import { changeDriverPhone, createDriver, getDriver, listDrivers, retireDriver, updateDriver } from '../ApiRequests/internal/drivers';
 import { AvailabilityToggle } from '../components/AvailabilityToggle';
 import { DriverForm, DriverPhoneForm } from '../components/DriverForm';
@@ -9,6 +10,7 @@ const driverApi = { list: listDrivers, get: getDriver, create: createDriver, upd
 
 const actionTitles = { create: 'New driver', edit: 'Edit driver', retire: 'Retire driver', view: 'Driver details', custom: 'Change phone number' };
 
+/** Displays driver filters, records, availability, and management actions. */
 export function Drivers({ token }: { token: string }) {
   const { search, setSearch, query, setQuery, result, loading, listError, action, actionError, busy, notice,
     actionHeading, submitSearch, add, open, save, updateFields, retire, completeCustomAction, cancelAction, refresh, pages } = useRecordManagement(token, driverApi);

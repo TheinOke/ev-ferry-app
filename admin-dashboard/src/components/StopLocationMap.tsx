@@ -1,17 +1,21 @@
+/** Provides an interactive Leaflet map for selecting or displaying a stop location. */
 import { useEffect, useRef } from 'react';
 import { divIcon, latLng, map, marker, type Map as LeafletMap, type Marker, type LeafletMouseEvent } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { createOpenStreetMapLayer } from '../ApiRequests/external/openStreetMap';
 
+/** Represents a geographic position using latitude and longitude. */
 export interface StopCoordinates { latitude: number; longitude: number; }
 
 const stopIcon = divIcon({ className: 'stop-map-marker', html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 13] });
 
+/** Converts Leaflet coordinates to dashboard coordinates rounded to six decimal places. */
 function roundedPosition(point: { lat: number; lng: number }): StopCoordinates {
   const wrapped = latLng(point.lat, point.lng).wrap();
   return { latitude: Number(wrapped.lat.toFixed(6)), longitude: Number(wrapped.lng.toFixed(6)) };
 }
 
+/** Manages the interactive map and marker for the selected stop position. */
 export function StopLocationMap({ position, disabled = false, onSelect }: {
   position: StopCoordinates | null;
   disabled?: boolean;
@@ -35,6 +39,7 @@ export function StopLocationMap({ position, disabled = false, onSelect }: {
   useEffect(() => {
     const preview = mapInstance.current;
     if (!preview || !editable || !onSelect) return;
+    /** Reports the position of a map click to the parent component. */
     const select = (event: LeafletMouseEvent) => onSelect(roundedPosition(event.latlng));
     preview.on('click', select);
     return () => { preview.off('click', select); };
@@ -53,6 +58,7 @@ export function StopLocationMap({ position, disabled = false, onSelect }: {
     current.setLatLng(point);
     if (editable) current.dragging?.enable(); else current.dragging?.disable();
     if (!preview.getBounds().contains(point)) preview.panTo(point, { animate: false });
+    /** Reports the final marker position after an editable drag. */
     const move = () => { if (editable && onSelect) onSelect(roundedPosition(current.getLatLng())); };
     current.on('dragend', move);
     return () => { current.off('dragend', move); };

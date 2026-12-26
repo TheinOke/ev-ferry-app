@@ -1,3 +1,4 @@
+/** Handles the phone-based OTP sign-in workflow and dashboard session creation. */
 import { useState, type FormEvent } from 'react';
 import { requestOtp, verifyOtp } from '../ApiRequests/internal/auth';
 import type { DashboardSession } from '../Models/AccountAccess';
@@ -8,6 +9,7 @@ interface SignInProps {
   onSignIn: (session: DashboardSession) => void;
 }
 
+/** Displays the two-stage phone and OTP sign-in form. */
 export function SignIn({ notice, onSignIn }: SignInProps) {
   const [phone, setPhone] = useState('');
   const [challenge, setChallenge] = useState<{ phone: string; previewCode: string } | null>(null);
@@ -15,6 +17,7 @@ export function SignIn({ notice, onSignIn }: SignInProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  /** Requests an OTP or verifies the submitted code and loads the authenticated dashboard session. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;

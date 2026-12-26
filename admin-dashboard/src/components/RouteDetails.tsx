@@ -1,3 +1,4 @@
+/** Displays route details and supports viewing and retiring historical route versions. */
 import { useEffect, useState } from 'react';
 import { getRouteVersions, retireRouteVersion } from '../ApiRequests/internal/schedules';
 import type { Route } from '../Models/Schedule';
@@ -5,6 +6,7 @@ import { getAuthErrorMessage } from '../utility/accountAccess';
 import { serviceLabels, serviceWindowLabel } from '../utility/scheduleFormats';
 import { RouteMap } from './RouteMap';
 
+/** Displays the selected route version and the controls for its history and retirement. */
 export function RouteDetails({ token, route, onClose, onChanged }: {
   token: string; route: Route; onClose: () => void; onChanged: () => void;
 }) {
@@ -22,6 +24,7 @@ export function RouteDetails({ token, route, onClose, onChanged }: {
     return () => request.abort();
   }, [token,route.id,revision]);
   const selected = versions?.find(v=>v.routeVersionId===versionId) ?? route;
+  /** Retires the selected route version and refreshes route history and the parent view. */
   async function retireVersion() {
     setBusy(true); setError('');
     try {

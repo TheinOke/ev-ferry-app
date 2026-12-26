@@ -1,3 +1,4 @@
+/** Collects recurring timetable assignments, weekdays, and stop times for a route version. */
 import { useState, type FormEvent } from 'react';
 import type { Bus } from '../Models/Bus';
 import type { Driver } from '../Models/Driver';
@@ -7,6 +8,7 @@ import { useRouteHistory } from '../utility/useRouteHistory';
 import { RouteMap } from './RouteMap';
 import { AssetFields, availableBus, availableDriver } from './ScheduleAssetFields';
 
+/** Renders recurring scheduling fields and validates stop times against the route's service window. */
 export function WeeklyTimetableForm({ token, timetable, routes, buses, drivers, busy, onSave, onCancel }: {
   token:string; timetable?:WeeklyTimetable; routes:Route[]; buses:Bus[]; drivers:Driver[]; busy:boolean;
   onSave:(values:CreateWeeklyTimetableRequest, updates?:UpdateWeeklyTimetableRequest)=>void; onCancel:()=>void;
@@ -30,18 +32,22 @@ export function WeeklyTimetableForm({ token, timetable, routes, buses, drivers, 
   const valid=!!pattern&&pattern.status==='active'&&(!!timetable||pattern.routeVersionId===latest?.routeVersionId)&&validTimes&&withinWindow&&weekdays.length>0&&
     buses.some(b=>b.id===busId&&availableBus(b))&&drivers.some(d=>d.id===driverId&&availableDriver(d))&&(!switching||reviewed);
 
+  /** Selects a route and resets stop times and version review state. */
   function changeRoute(id:string) {
     setRouteId(id);setVersionId(routes.find(r=>r.id===id)?.routeVersionId??'');setTimes({});setReviewed(false);
   }
+  /** Selects the latest route version and clears stop times for review. */
   function switchVersion() {
     if (!latest) return;
     setVersionId(latest.routeVersionId);setTimes({});setReviewed(false);
   }
+  /** Restores the timetable's saved route version and stop times. */
   function restoreVersion() {
     if(!timetable)return;
     setVersionId(timetable.routeVersionId);setTimes(Object.fromEntries(timetable.stopTimes.map(t=>[t.routeStopId,t.scheduledTime])));
     setReviewed(false);
   }
+  /** Submits validated weekdays, assignments, route version, and ordered stop times. */
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy||!valid) return;

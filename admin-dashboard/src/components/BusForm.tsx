@@ -1,3 +1,4 @@
+/** Collects bus details for creation and editing, including seat capacity and availability. */
 import { useState, type FormEvent } from 'react';
 import type { Bus, CreateBusRequest, UpdateBusRequest } from '../Models/Bus';
 import { AvailabilityToggle } from './AvailabilityToggle';
@@ -9,6 +10,7 @@ interface BusFormProps {
   onCancel: () => void;
 }
 
+/** Renders bus fields and respects an existing bus capacity lock. */
 export function BusForm({ bus, busy, onSave, onCancel }: BusFormProps) {
   const [fleetNumber, setFleetNumber] = useState(bus?.fleetNumber ?? '');
   const [capacity, setCapacity] = useState(bus ? String(bus.seatCapacity) : '');
@@ -19,6 +21,7 @@ export function BusForm({ bus, busy, onSave, onCancel }: BusFormProps) {
   const seatCapacity = Number(capacity);
   const validCapacity = Number.isInteger(seatCapacity) && seatCapacity > 0 && seatCapacity <= 2_147_483_647;
 
+  /** Validates bus fields, omits locked capacity from updates, and submits the resulting payload. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !fleetNumber.trim() || !validCapacity) return;

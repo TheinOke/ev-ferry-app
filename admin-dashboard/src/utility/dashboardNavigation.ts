@@ -1,3 +1,4 @@
+/** Defines dashboard destinations and resolves navigation against role and company permissions. */
 import type { DashboardSession } from '../Models/AccountAccess';
 import { canUseCompanies } from './accountAccess';
 
@@ -41,6 +42,7 @@ const navigation: NavigationGroup[] = [
   ] },
 ];
 
+/** Resolves the current hash to a page, validates company scope, and calculates access and read-only flags. */
 export function resolveDashboardNavigation(hash: string, session: DashboardSession, selectedCompanyId?: string) {
   const { access, dispatchAllowed } = session;
   const companyAllowed = canUseCompanies(access);

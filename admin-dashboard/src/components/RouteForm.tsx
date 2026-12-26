@@ -1,3 +1,4 @@
+/** Collects route details, service windows, and ordered stops. */
 import { useState, type FormEvent } from 'react';
 import type { Line } from '../Models/Line';
 import type { Stop } from '../Models/Stop';
@@ -5,6 +6,7 @@ import type { CreateRouteRequest, Route, ServiceType, UpdateRouteRequest } from 
 import { serviceLabels, serviceWindowBounds } from '../utility/scheduleFormats';
 import { RouteMap } from './RouteMap';
 
+/** Renders route fields, ordered stops, service windows, and the route map preview. */
 export function RouteForm({ route, lines, stops, busy, onSave, onCancel }: {
   route?: Route; lines: Line[]; stops: Stop[]; busy: boolean;
   onSave: (values: CreateRouteRequest, updates?: UpdateRouteRequest) => void; onCancel: () => void;
@@ -25,6 +27,7 @@ export function RouteForm({ route, lines, stops, busy, onSave, onCancel }: {
   const windowBounds = serviceWindowBounds({startsAt, endsAt});
   const valid = name.trim() !== '' && !!lineId && !!windowBounds && ordered.length >= 2 &&
     ordered.every(id => activeStops.some(stop => stop.id === id));
+  /** Moves a selected stop one position in the requested direction when within bounds. */
   function move(index: number, offset: number) {
     setOrdered(current => {
       const next = [...current], target = index + offset;
@@ -32,6 +35,7 @@ export function RouteForm({ route, lines, stops, busy, onSave, onCancel }: {
       return next;
     });
   }
+  /** Validates the route fields and submits the service window and ordered stops. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !valid) return;

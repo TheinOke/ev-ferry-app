@@ -1,5 +1,8 @@
+/** Defines bus records, list filters, pagination, and bus mutation payloads. */
+/** Identifies whether a bus record is active or retired. */
 export type BusStatus = 'active' | 'retired';
 
+/** Represents a bus record returned by the API. */
 export interface Bus {
   id: string;
   fleetNumber: string;
@@ -12,6 +15,7 @@ export interface Bus {
   retiredAt: string | null;
 }
 
+/** Defines filters and pagination for the bus list. */
 export interface ListBusesQuery {
   search?: string;
   status?: BusStatus | 'all';
@@ -20,6 +24,7 @@ export interface ListBusesQuery {
   pageSize?: number;
 }
 
+/** Contains a page of bus records and pagination metadata. */
 export interface BusListResponse {
   items: Bus[];
   page: number;
@@ -27,6 +32,7 @@ export interface BusListResponse {
   total: number;
 }
 
+/** Defines the fields submitted when creating a bus. */
 export interface CreateBusRequest {
   fleetNumber: string;
   seatCapacity: number;
@@ -35,4 +41,5 @@ export interface CreateBusRequest {
   available?: boolean;
 }
 
+/** Defines the fields accepted when updating a bus. */
 export type UpdateBusRequest = Partial<CreateBusRequest>;

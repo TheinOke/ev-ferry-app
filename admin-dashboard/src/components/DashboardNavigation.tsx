@@ -1,7 +1,9 @@
+/** Provides responsive dashboard navigation for the permitted page groups. */
 import type { resolveDashboardNavigation } from '../utility/dashboardNavigation';
 
 type DashboardNavigationProps = Pick<ReturnType<typeof resolveDashboardNavigation>, 'groups' | 'path'>;
 
+/** Renders a compact select on small screens and grouped navigation links on larger screens. */
 export function DashboardNavigation({ groups, path }: DashboardNavigationProps) {
   const activePath = groups.some(group => group.pages.some(page => page.path === path)) ? path : '';
 

@@ -1,3 +1,4 @@
+/** Displays the authorized company directory and company selection controls. */
 import type { Company } from '../Models/Company';
 
 interface CompaniesProps {
@@ -9,6 +10,7 @@ interface CompaniesProps {
   onRetry: () => void;
 }
 
+/** Displays accessible companies and lets the user select a company scope or retry loading. */
 export function Companies({ companies, allCompanies, selectedId, error, onSelect, onRetry }: CompaniesProps) {
   return (
     <section className="workspace-panel dashboard-destination" aria-labelledby="companies-title">

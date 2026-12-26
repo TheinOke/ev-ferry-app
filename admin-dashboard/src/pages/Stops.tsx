@@ -1,3 +1,4 @@
+/** Provides stop management including geographic coordinates and location protection. */
 import { createStop, getStop, listStops, retireStop, updateStop } from '../ApiRequests/internal/stops';
 import { StopForm } from '../components/StopForm';
 import { StopLocationMap } from '../components/StopLocationMap';
@@ -7,8 +8,10 @@ import { useRecordManagement } from '../utility/useRecordManagement';
 const stopApi = { list: listStops, get: getStop, create: createStop, update: updateStop, retire: retireStop,
   label: (stop: Stop) => stop.name };
 
+/** Formats a stop latitude and longitude to six decimal places. */
 function coordinates(stop: Stop) { return `${stop.latitude.toFixed(6)}, ${stop.longitude.toFixed(6)}`; }
 
+/** Displays stop records, location details, and management actions. */
 export function Stops({ token }: { token: string }) {
   const { search, setSearch, query, setQuery, result, loading, listError, action, actionError, busy, notice,
     actionHeading, submitSearch, add, open, save, retire, cancelAction, refresh, pages } = useRecordManagement(token, stopApi);

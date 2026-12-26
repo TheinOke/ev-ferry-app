@@ -1,8 +1,10 @@
+/** Provides an overview map centered on Yangon. */
 import { useEffect, useRef } from 'react';
 import { map } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { createOpenStreetMapLayer } from '../ApiRequests/external/openStreetMap';
 
+/** Creates a Yangon map preview and removes the Leaflet instance on unmount. */
 export function MapPreview() {
   const mapElement = useRef<HTMLDivElement>(null);
 

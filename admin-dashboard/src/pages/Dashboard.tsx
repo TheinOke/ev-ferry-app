@@ -1,3 +1,4 @@
+/** Renders the signed-in workspace, navigation, company scope, and page destinations. */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getCompanies } from '../ApiRequests/internal/auth';
 import { getApiHealth } from '../ApiRequests/internal/health';
@@ -19,11 +20,13 @@ import { WeeklyTimetables } from './WeeklyTimetables';
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR' };
 
+/** Subscribes to browser hash changes and returns a cleanup function. */
 function subscribeToHash(callback: () => void) {
   window.addEventListener('hashchange', callback);
   return () => window.removeEventListener('hashchange', callback);
 }
 
+/** Displays API connection status and the map preview for users with dispatch access. */
 function Overview({ session }: { session: DashboardSession }) {
   const [health, setHealth] = useState<ApiHealthStatus>('checking');
 
@@ -49,6 +52,7 @@ function Overview({ session }: { session: DashboardSession }) {
   );
 }
 
+/** Selects the component for the resolved route or displays the relevant access or placeholder view. */
 function DashboardDestination({ route, session, companyName }: {
   route: ReturnType<typeof resolveDashboardNavigation>;
   session: DashboardSession;
@@ -77,6 +81,7 @@ function DashboardDestination({ route, session, companyName }: {
   </section>;
 }
 
+/** Renders the dashboard shell and maintains the authorized company selection. */
 export function Dashboard({ session, onSignOut }: { session: DashboardSession; onSignOut: () => void }) {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
   const [directory, setDirectory] = useState<{ companies: Company[] | null; error: string }>({ companies: null, error: '' });
