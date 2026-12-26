@@ -12,6 +12,10 @@ import { resolveDashboardNavigation } from '../utility/dashboardNavigation';
 import { Companies } from './Companies';
 import { Lines } from './Lines';
 import { Stops } from './Stops';
+import { Buses } from './Buses';
+import { Drivers } from './Drivers';
+import { Routes } from './Routes';
+import { WeeklyTimetables } from './WeeklyTimetables';
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR' };
 
@@ -59,6 +63,10 @@ function DashboardDestination({ route, session, companyName }: {
   if (route.path === '/') return <Overview session={session} />;
   if (route.path === '/lines') return <Lines token={session.token} />;
   if (route.path === '/stops') return <Stops token={session.token} />;
+  if (route.path === '/buses') return <Buses token={session.token} />;
+  if (route.path === '/drivers') return <Drivers token={session.token} />;
+  if (route.path === '/routes') return <Routes token={session.token} />;
+  if (route.path === '/weekly-timetables') return <WeeklyTimetables token={session.token} />;
 
   return <section className="workspace-panel dashboard-destination">
     <h2>{route.page.label}</h2>

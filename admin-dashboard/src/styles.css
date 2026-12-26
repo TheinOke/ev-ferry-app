@@ -81,4 +81,42 @@
   .stop-location-map { @apply h-72 w-full rounded-lg border border-slate-200 bg-slate-100 sm:h-96; }
   .stop-map-marker { @apply grid place-items-center rounded-full border-2 border-white bg-teal-700 shadow-md shadow-slate-900/40; }
   .stop-map-marker span { @apply size-2 rounded-full bg-white; }
+  .schedule-table { @apply min-w-[46rem]; }
+  .schedule-fieldset { @apply min-w-0 rounded-lg border border-slate-200 p-4; }
+  .schedule-fieldset legend { @apply px-1 text-sm font-semibold text-slate-800; }
+  .schedule-stop-row, .schedule-time-row { @apply flex flex-wrap items-end gap-3 border-b border-slate-100 py-3; }
+  .schedule-time-row { @apply items-center; }
+  .schedule-stop-actions { @apply flex gap-1; }
+  .schedule-stop-actions .secondary-button { @apply px-2; }
+  .schedule-stop-number { @apply inline-grid size-7 shrink-0 place-items-center rounded-full bg-teal-100 text-sm font-semibold text-teal-900; }
+  .schedule-stop-list { @apply grid gap-2; }
+  .schedule-stop-list li { @apply flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-800; }
+  .route-map-marker { @apply grid place-items-center rounded-full border-2 border-white bg-teal-700 text-sm font-semibold text-white shadow-md; }
+  .schedule-weekdays { @apply flex flex-wrap gap-2; }
+  .line-form .schedule-day { @apply flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2; }
+  .line-form .schedule-day input, .line-form .schedule-check input { @apply m-0 size-4 min-h-0 w-4 shrink-0 accent-teal-700; }
+  .line-form .schedule-check { @apply flex items-start gap-2; }
+  .schedule-review { @apply mt-1 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900; }
+  .schedule-state { @apply inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-medium capitalize text-slate-700; }
+  .schedule-summary { @apply grid gap-2 sm:grid-cols-3; }
+  .schedule-summary > div { @apply flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 p-3; }
+  .schedule-summary strong { @apply text-xl text-teal-900; }
+  .schedule-summary span { @apply text-xs text-slate-600; }
+  .schedule-link { @apply text-sm font-medium text-teal-800 underline; }
+  .schedule-confirmation, .schedule-departure-action { @apply mt-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm; }
+  .schedule-filter-pill { @apply mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-900; }
+  .bus-table { @apply min-w-[44rem]; }
+  .driver-table { @apply min-w-[49rem]; }
+  .driver-table-actions { @apply flex-wrap; }
+  .driver-confirmation { @apply flex items-start gap-2; }
+  .line-form .driver-confirmation { @apply flex; }
+  .line-form .driver-confirmation input { @apply mt-0.5 size-4 min-h-0 w-4 shrink-0 accent-teal-700; }
+  #driver-registered-phone { @apply bg-slate-100 text-slate-600; }
+  .bus-availability-switch { @apply inline-flex min-h-8 items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700; }
+  .bus-switch-track { @apply relative h-5 w-9 shrink-0 rounded-full bg-slate-400 transition-colors; }
+  .bus-switch-track span { @apply absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform; }
+  .bus-availability-switch[aria-checked='true'] .bus-switch-track { @apply bg-teal-700; }
+  .bus-availability-switch[aria-checked='true'] .bus-switch-track span { @apply translate-x-4; }
+  .bus-capacity-note { @apply mt-2 text-xs leading-relaxed text-slate-600; }
+  #bus-capacity:disabled { @apply bg-slate-100 text-slate-500; }
 }

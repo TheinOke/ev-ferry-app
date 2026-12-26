@@ -21,7 +21,8 @@ const navigation: NavigationGroup[] = [
   { label: 'Dispatch', scope: 'dispatch', pages: [
     { path: '/lines', label: 'Lines' },
     { path: '/stops', label: 'Stops' },
-    { path: '/routes', label: 'Routes', summary: 'Morning, evening, and off-peak service routes.' },
+    { path: '/routes', label: 'Routes' },
+    { path: '/weekly-timetables', label: 'Weekly Timetables' },
     { path: '/buses', label: 'Buses' },
     { path: '/drivers', label: 'Drivers' },
     { path: '/sos-alerts', label: 'SOS Alerts' },

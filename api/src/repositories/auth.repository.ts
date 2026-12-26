@@ -4,6 +4,7 @@ export type ChallengeIssue = 'issued' | 'ineligible' | 'limited';
 
 export interface AccountAccess {
   sub: string;
+  sessionVersion: number;
   roles: string[];
   companyAccess: { all: boolean; companyIds: string[] };
 }

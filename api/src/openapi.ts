@@ -48,13 +48,88 @@ const stopIdParameter = { name: 'stopId', in: 'path', required: true, schema: uu
 const stopErrors = { ...accessErrors, 400: error('Invalid request parameters or body'),
   404: error('Stop not found or the development preview is disabled'),
   409: error('Protected location, retired record, or active stop reference') };
+const busProperties = { fleetNumber: lineText, seatCapacity: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+  registrationNumber: description, model: description, available: { type: 'boolean' } };
+const busReference = { $ref: '#/components/schemas/Bus' };
+const busIdParameter = { name: 'busId', in: 'path', required: true, schema: uuid };
+const busErrors = { ...accessErrors, 400: error('Invalid request parameters or body'),
+  404: error('Bus not found or the development preview is disabled'),
+  409: error('Duplicate fleet number, retired record, locked capacity, or active bus assignment') };
 
+const driverProperties = {
+  fullName: lineText, licenseNumber: description,
+  available: { type: 'boolean' },
+};
+const driverReference = { $ref: '#/components/schemas/Driver' };
+const driverIdParameter = { name: 'driverId', in: 'path', required: true, schema: uuid };
+const driverErrors = { ...accessErrors, 400: error('Invalid request parameters or body'),
+  404: error('Driver not found or the development preview is disabled'),
+  409: error('Duplicate phone, retired driver, or protected assignment') };
+const serviceType = { type: 'string', enum: ['morning', 'evening', 'off_peak'] };
+const routeStopInput = object({ stopId: uuid, position: { type: 'integer', minimum: 1 } });
+const routeStop = object({ id: uuid, stopId: uuid, position: { type: 'integer' }, name: lineText,
+  latitude: { type: 'number' }, longitude: { type: 'number' } });
+const windowTime = { type: 'string', pattern: '^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$', description: 'Yangon local clock time' };
+const windowInput = { startsAt: { ...windowTime, example: '07:00' }, endsAt: { ...windowTime, example: '09:00',
+  description: 'End time. Earlier than start means the following day; start and end must differ.' } };
+const windowOutput = { startsAt: { ...windowInput.startsAt, nullable: true }, endsAt: { ...windowInput.endsAt, nullable: true } };
+const routeInput = { lineId: uuid, name: lineText, serviceType, ...windowInput, description,
+  stops: { type: 'array', minItems: 2, items: routeStopInput } };
+const stopTime = object({ routeStopId: uuid, scheduledTime: { type: 'string', example: '07:30:00',
+  description: 'Local Yangon time within the route version service window. For overnight service use 24:00–47:59 for the next day.' } });
+const timetableInput = { routeId: uuid, routeVersionId: uuid, busId: uuid, driverId: uuid,
+  weekdays: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'integer', minimum: 1, maximum: 7 } },
+  stopTimes: { type: 'array', minItems: 2, items: stopTime } };
+const { routeId: _routeId, ...timetableUpdate } = timetableInput;
+const departureStatus = { type: 'string', enum: ['draft','published','running','completed','cancelled'] };
+const nullableUuid = { ...uuid, nullable: true };
+const date = { type: 'string', format: 'date' };
+const dateTime = { type: 'string', format: 'date-time' };
+const ref = (name: string) => ({ $ref: '#/components/schemas/' + name });
+const queryParam = (name: string, schema: object, description?: string) => ({ name, in: 'query', schema, description });
+const pathId = (name: string) => ({ name, in: 'path', required: true, schema: uuid });
+const companyParam = queryParam('companyId', uuid, 'Required for Company HR; scoped to assigned company');
+const pagingParams = [queryParam('search', {type:'string'}),queryParam('page',{type:'integer',minimum:1,default:1}),
+  queryParam('pageSize',{type:'integer',minimum:1,maximum:100,default:25}),companyParam];
+const lifecycleParam = queryParam('status',{type:'string',enum:['active','retired','all'],default:'active'});
+const scheduleErrors = { ...accessErrors, 400: error('Invalid request'), 404: error('Record not found'),
+  409: error('Assignment conflict, protected dependency, unconfigured service window, stop time outside window, or inactive resource'), 413: error('Request exceeds 64 KB') };
+const scheduleResponse = (name: string, label: string, code = 200) =>
+  ({ ...scheduleErrors, [code]: { description: label, content: json(ref(name)) } });
+const scheduleBody = (name: string) => ({ required: true, content: json(ref(name)) });
+const scheduleRequest = (properties: Record<string, object>, required: string[] = []) =>
+  ({ type:'object', properties, required, additionalProperties:false });
+const listSchema = (name: string) => object({items:{type:'array',items:ref(name)},page:{type:'integer'},pageSize:{type:'integer'},total:{type:'integer'}});
+const retiredResponse = { ...scheduleErrors, 204:{description:'Retired; historical records preserved'} };
 export const openApi = {
   openapi: '3.0.3',
   info: { title: 'EV Ferry API', version: '1.0.0' },
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
     schemas: {
+      Route: object({id:uuid,routeVersionId:uuid,version:{type:'integer'},lineId:uuid,lineName:lineText,
+        name:lineText,serviceType,...windowOutput,description,stops:{type:'array',items:routeStop},latest:{type:'boolean'},
+        retirementLocked:{type:'boolean'},status:lineStatus,retiredAt:{...dateTime,nullable:true}}),
+      RouteListResponse: listSchema('Route'),
+      RouteVersionsResponse: object({items:{type:'array',items:ref('Route')}}),
+      CreateRouteRequest: scheduleRequest(routeInput,['lineId','name','serviceType','startsAt','endsAt','stops']),
+      UpdateRouteRequest: {...scheduleRequest(routeInput),minProperties:1},
+      WeeklyTimetable: object({...timetableInput,...windowOutput,id:uuid,routeVersion:{type:'integer'},routeName:lineText,
+        needsReview:{type:'boolean'},retirementLocked:{type:'boolean'},status:lineStatus,retiredAt:{...dateTime,nullable:true}}),
+      WeeklyTimetableListResponse: listSchema('WeeklyTimetable'),
+      CreateWeeklyTimetableRequest: scheduleRequest(timetableInput,['routeId','busId','driverId','weekdays','stopTimes']),
+      UpdateWeeklyTimetableRequest: {...scheduleRequest(timetableUpdate),minProperties:1},
+      GenerateDeparturesRequest: scheduleRequest({startDate:date,endDate:date},['startDate','endDate']),
+      GenerateDeparturesResponse: object({generated:{type:'integer'},existing:{type:'integer'},skipped:{type:'integer'},
+        results:{type:'array',items:{oneOf:[
+          object({date,status:{type:'string',enum:['generated','existing']},departureId:uuid}),
+          object({date,status:{type:'string',enum:['skipped']},reason:lineText})]}}}),
+      Departure: object({id:uuid,timetableId:nullableUuid,routeId:uuid,routeVersionId:uuid,routeVersion:{type:'integer'},routeName:lineText,...windowOutput,
+        serviceDate:date,scheduledStartAt:dateTime,scheduledEndAt:dateTime,status:departureStatus,busId:nullableUuid,driverId:nullableUuid,
+        stops:{type:'array',items:object({id:uuid,stopId:uuid,name:lineText,position:{type:'integer'},scheduledAt:dateTime})}}),
+      DepartureListResponse: listSchema('Departure'),
+      ReassignDepartureRequest: scheduleRequest({busId:uuid,driverId:uuid},['busId','driverId']),
+      PublishDepartureRequest: scheduleRequest({regularSeats:{type:'integer',minimum:0,default:0}}),
       Line: object({ id: uuid, ...lineProperties, status: lineStatus,
         retiredAt: { type: 'string', format: 'date-time', nullable: true } }),
       LineListResponse: object({ items: { type: 'array', items: lineReference },
@@ -67,9 +142,69 @@ export const openApi = {
         page: { type: 'integer' }, pageSize: { type: 'integer' }, total: { type: 'integer' } }),
       CreateStopRequest: { type: 'object', properties: stopProperties, required: ['name', 'latitude', 'longitude'], additionalProperties: false },
       UpdateStopRequest: { type: 'object', properties: stopProperties, minProperties: 1, additionalProperties: false },
+      Bus: object({ id: uuid, ...busProperties, capacityLocked: { type: 'boolean', description: 'A current assignment prevents capacity changes' },
+        status: lineStatus, retiredAt: { type: 'string', format: 'date-time', nullable: true } }),
+      BusListResponse: object({ items: { type: 'array', items: busReference },
+        page: { type: 'integer' }, pageSize: { type: 'integer' }, total: { type: 'integer' } }),
+      CreateBusRequest: { type: 'object', properties: { ...busProperties, available: { type: 'boolean', default: true } },
+        required: ['fleetNumber', 'seatCapacity'], additionalProperties: false },
+      UpdateBusRequest: { type: 'object', properties: busProperties, minProperties: 1, additionalProperties: false },
+      Driver: object({ id: uuid, accountId: uuid, ...driverProperties, phone: { ...phone, nullable: true },
+        retirementLocked: { type: 'boolean', description: 'Active departure or weekly timetable prevents retirement' },
+        runningAssignmentLocked: { type: 'boolean', description: 'Running departure prevents marking unavailable or changing phone' },
+        phoneChangeAllowed: { type: 'boolean', description: 'Current role permits changing the linked account phone' },
+        status: lineStatus, retiredAt: { type: 'string', format: 'date-time', nullable: true } }),
+      DriverListResponse: object({ items: { type: 'array', items: driverReference },
+        page: { type: 'integer' }, pageSize: { type: 'integer' }, total: { type: 'integer' } }),
+      CreateDriverRequest: { type: 'object', properties: { ...driverProperties, phone, available: { type: 'boolean', default: true } },
+        required: ['fullName', 'phone'], additionalProperties: false },
+      UpdateDriverRequest: { type: 'object', properties: driverProperties, minProperties: 1, additionalProperties: false },
+      ChangeDriverPhoneRequest: { ...object({ phone }), additionalProperties: false },
     },
   },
   paths: {
+    '/routes': {
+      get:{tags:['Routes'],security,summary:'List latest route versions',parameters:[...pagingParams,lifecycleParam,queryParam('lineId',uuid),queryParam('serviceType',serviceType)],responses:scheduleResponse('RouteListResponse','Paginated routes')},
+      post:{tags:['Routes'],security,summary:'Create a route with ordered stops and configurable service hours',description:'Overlapping service windows are allowed. An end time earlier than the start means overnight service.',requestBody:scheduleBody('CreateRouteRequest'),responses:scheduleResponse('Route','Route created',201)},
+    },
+    '/routes/{routeId}': {
+      get:{tags:['Routes'],security,summary:'View the latest route version',parameters:[pathId('routeId'),companyParam],responses:scheduleResponse('Route','Route details')},
+      patch:{tags:['Routes'],security,summary:'Create a new version for changed route details, stops or hours',description:'Line and service type identify the route. Existing departures and timetables retain their reviewed route version and service window.',parameters:[pathId('routeId')],requestBody:scheduleBody('UpdateRouteRequest'),responses:scheduleResponse('Route','Latest route version')},
+      delete:{tags:['Routes'],security,summary:'Retire a route after resolving active dependencies',parameters:[pathId('routeId')],responses:retiredResponse},
+    },
+    '/routes/{routeId}/versions': {
+      get:{tags:['Routes'],security,summary:'List preserved route versions',parameters:[pathId('routeId'),companyParam],responses:scheduleResponse('RouteVersionsResponse','Version history')},
+    },
+    '/routes/{routeId}/versions/{versionId}': {
+      delete:{tags:['Routes'],security,summary:'Retire a superseded route version after resolving its active dependencies',parameters:[pathId('routeId'),pathId('versionId')],responses:retiredResponse},
+    },
+    '/weekly-timetables': {
+      get:{tags:['Weekly Timetables'],security,summary:'List weekly timetables',parameters:[...pagingParams,lifecycleParam,queryParam('routeId',uuid)],responses:scheduleResponse('WeeklyTimetableListResponse','Paginated timetables')},
+      post:{tags:['Weekly Timetables'],security,summary:'Create a timetable with reviewed stop times and available assets',requestBody:scheduleBody('CreateWeeklyTimetableRequest'),responses:scheduleResponse('WeeklyTimetable','Timetable created',201)},
+    },
+    '/weekly-timetables/{timetableId}': {
+      get:{tags:['Weekly Timetables'],security,summary:'View a weekly timetable',parameters:[pathId('timetableId'),companyParam],responses:scheduleResponse('WeeklyTimetable','Timetable details')},
+      patch:{tags:['Weekly Timetables'],security,summary:'Update default assignments, days or reviewed route version',description:'Switching route version requires complete reviewed stop times. Existing dated departures are preserved.',parameters:[pathId('timetableId')],requestBody:scheduleBody('UpdateWeeklyTimetableRequest'),responses:scheduleResponse('WeeklyTimetable','Timetable updated')},
+      delete:{tags:['Weekly Timetables'],security,summary:'Retire timetable after resolving active departures',parameters:[pathId('timetableId')],responses:retiredResponse},
+    },
+    '/weekly-timetables/{timetableId}/generate': {
+      post:{tags:['Weekly Timetables'],security,summary:'Generate draft departures for a selected date range',description:'Existing dates and conflicts are reported; valid operating dates are generated. Maximum 366 calendar days.',parameters:[pathId('timetableId')],requestBody:scheduleBody('GenerateDeparturesRequest'),responses:scheduleResponse('GenerateDeparturesResponse','Per-date generation summary')},
+    },
+    '/departures': {
+      get:{tags:['Departures'],security,summary:'List dated departures within account access',parameters:[...pagingParams,queryParam('status',{type:'string',enum:['draft','published','running','completed','cancelled','all']}),queryParam('routeId',uuid),queryParam('timetableId',uuid),queryParam('startDate',date),queryParam('endDate',date)],responses:scheduleResponse('DepartureListResponse','Paginated departures')},
+    },
+    '/departures/{departureId}': {
+      get:{tags:['Departures'],security,summary:'View departure and stop times',parameters:[pathId('departureId'),companyParam],responses:scheduleResponse('Departure','Departure details')},
+    },
+    '/departures/{departureId}/assignment': {
+      patch:{tags:['Departures'],security,summary:'Reassign an individual dated departure',parameters:[pathId('departureId')],requestBody:scheduleBody('ReassignDepartureRequest'),responses:scheduleResponse('Departure','Departure reassigned')},
+    },
+    '/departures/{departureId}/cancel': {
+      post:{tags:['Departures'],security,summary:'Cancel an unstarted departure and release its assignment',parameters:[pathId('departureId')],responses:scheduleResponse('Departure','Departure cancelled')},
+    },
+    '/departures/{departureId}/publish': {
+      post:{tags:['Departures'],security,summary:'Publish a draft departure',parameters:[pathId('departureId')],requestBody:scheduleBody('PublishDepartureRequest'),responses:scheduleResponse('Departure','Departure published')},
+    },
     '/health': {
       get: {
         tags: ['Health'],
@@ -240,6 +375,87 @@ export const openApi = {
       delete: {
         tags: ['Stops'], security, summary: 'Retire a stop with no active references', parameters: [stopIdParameter],
         responses: { ...stopErrors, 204: { description: 'Stop retired; history preserved' } },
+      },
+    },
+    '/drivers': {
+      get: {
+        tags: ['Drivers'], security, summary: 'List drivers by full name',
+        parameters: [
+          { name: 'search', in: 'query', description: 'Search full name, phone or licence number', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['active', 'retired', 'all'], default: 'active' } },
+          { name: 'available', in: 'query', description: 'Filter by operational availability', schema: { type: 'boolean' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+          { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+        ],
+        responses: { ...driverErrors, 200: { description: 'Paginated drivers', content: json({ $ref: '#/components/schemas/DriverListResponse' }) } },
+      },
+      post: {
+        tags: ['Drivers'], security, summary: 'Register a driver and create a linked OTP sign-in account',
+        requestBody: { required: true, content: json({ $ref: '#/components/schemas/CreateDriverRequest' }) },
+        responses: { ...driverErrors, 413: error('Request exceeds the 16 KB limit'),
+          201: { description: 'Driver and account created', content: json(driverReference) } },
+      },
+    },
+    '/drivers/{driverId}': {
+      get: {
+        tags: ['Drivers'], security, summary: 'Get a driver by ID', parameters: [driverIdParameter],
+        responses: { ...driverErrors, 200: { description: 'Driver details', content: json(driverReference) } },
+      },
+      patch: {
+        tags: ['Drivers'], security, summary: 'Update driver details and availability', parameters: [driverIdParameter],
+        description: 'Unavailable drivers cannot receive new assignments. Replace a driver on running departures before marking them unavailable.',
+        requestBody: { required: true, content: json({ $ref: '#/components/schemas/UpdateDriverRequest' }) },
+        responses: { ...driverErrors, 413: error('Request exceeds the 16 KB limit'),
+          200: { description: 'Driver updated', content: json(driverReference) } },
+      },
+      delete: {
+        tags: ['Drivers'], security, summary: 'Retire a driver after reassignment', parameters: [driverIdParameter],
+        responses: { ...driverErrors, 204: { description: 'Driver retired; assignment history preserved' } },
+      },
+    },
+    '/drivers/{driverId}/phone': {
+      patch: {
+        tags: ['Drivers'], security, summary: 'Change a driver phone number and revoke existing sessions', parameters: [driverIdParameter],
+        description: 'Resets phone verification, invalidates old OTPs and revokes every existing access token. Replace the driver on running departures first. Accounts with additional roles require Root access.',
+        requestBody: { required: true, content: json({ $ref: '#/components/schemas/ChangeDriverPhoneRequest' }) },
+        responses: { ...driverErrors, 413: error('Request exceeds the 16 KB limit'),
+          200: { description: 'Driver phone updated', content: json(driverReference) } },
+      },
+    },
+    '/buses': {
+      get: {
+        tags: ['Buses'], security, summary: 'List buses by fleet number',
+        parameters: [
+          { name: 'search', in: 'query', description: 'Case-insensitive fleet number, registration number or model search', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['active', 'retired', 'all'], default: 'active' } },
+          { name: 'available', in: 'query', description: 'Filter by operational availability', schema: { type: 'boolean' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+          { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+        ],
+        responses: { ...busErrors, 200: { description: 'Paginated buses', content: json({ $ref: '#/components/schemas/BusListResponse' }) } },
+      },
+      post: {
+        tags: ['Buses'], security, summary: 'Register a physical bus',
+        requestBody: { required: true, content: json({ $ref: '#/components/schemas/CreateBusRequest' }) },
+        responses: { ...busErrors, 413: error('Request exceeds the 16 KB limit'),
+          201: { description: 'Bus created', content: json(busReference) } },
+      },
+    },
+    '/buses/{busId}': {
+      get: {
+        tags: ['Buses'], security, summary: 'Get a bus by ID', parameters: [busIdParameter],
+        responses: { ...busErrors, 200: { description: 'Bus details', content: json(busReference) } },
+      },
+      patch: {
+        tags: ['Buses'], security, summary: 'Update a bus; active assignments lock seat capacity', parameters: [busIdParameter],
+        description: 'Availability can be changed immediately. Unavailable buses cannot receive new assignments.',
+        requestBody: { required: true, content: json({ $ref: '#/components/schemas/UpdateBusRequest' }) },
+        responses: { ...busErrors, 413: error('Request exceeds the 16 KB limit'),
+          200: { description: 'Bus updated', content: json(busReference) } },
+      },
+      delete: {
+        tags: ['Buses'], security, summary: 'Retire a bus after reassigning active departures and weekly timetables', parameters: [busIdParameter],
+        responses: { ...busErrors, 204: { description: 'Bus retired; assignment history preserved' } },
       },
     },
   },

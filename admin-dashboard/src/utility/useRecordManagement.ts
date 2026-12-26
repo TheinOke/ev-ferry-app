@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { ServiceType } from '../Models/Schedule';
 import { getAuthErrorMessage } from './accountAccess';
 
 type RecordStatus = 'active' | 'retired';
 type RecordItem = { id: string; status: RecordStatus };
-type RecordQuery = { search: string; status: RecordStatus | 'all'; page: number; pageSize: number };
+type RecordQuery = { search: string; status: RecordStatus | 'all'; page: number; pageSize: number; available?: boolean; lineId?: string; serviceType?: ServiceType; routeId?: string };
 type RecordList<T> = { items: T[]; page: number; pageSize: number; total: number };
-type Action<T> = { kind: 'create' } | { kind: 'view' | 'edit' | 'retire'; record: T };
+type Action<T> = { kind: 'create' } | { kind: 'view' | 'edit' | 'retire' | 'custom'; record: T };
 
 interface ManagementApi<T, Input> {
   list(token: string, query: RecordQuery, signal?: AbortSignal): Promise<RecordList<T>>;
   get(token: string, id: string): Promise<T>;
   create(token: string, input: Input): Promise<T>;
-  update(token: string, id: string, input: Input): Promise<T>;
+  update(token: string, id: string, input: Partial<Input>): Promise<T>;
   retire(token: string, id: string): Promise<void>;
   label(record: T): string;
 }
@@ -32,7 +33,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
   const actionHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (action?.kind === 'view' || action?.kind === 'retire') actionHeading.current?.focus();
+    if (action?.kind === 'view' || action?.kind === 'retire' || action?.kind === 'custom') actionHeading.current?.focus();
   }, [action]);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
   function refresh() { setRevision(current => current + 1); }
   function add() { setAction({ kind: 'create' }); setActionError(''); setNotice(''); }
 
-  async function open(kind: 'view' | 'edit' | 'retire', id: string) {
+  async function open(kind: 'view' | 'edit' | 'retire' | 'custom', id: string) {
     setBusy(true); setActionError(''); setNotice(''); setAction(null);
     try {
       const record = await api.get(token, id);
@@ -69,13 +70,24 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     finally { setBusy(false); }
   }
 
-  async function save(values: Input) {
+  async function save(values: Input, updateValues: Partial<Input> = values) {
     if (!action || (action.kind !== 'create' && action.kind !== 'edit')) return;
     setBusy(true); setActionError('');
     try {
-      const record = action.kind === 'create' ? await api.create(token, values) : await api.update(token, action.record.id, values);
+      const record = action.kind === 'create' ? await api.create(token, values) : await api.update(token, action.record.id, updateValues);
       setNotice(`${api.label(record)} ${action.kind === 'create' ? 'created' : 'updated'}.`);
       setAction(null); refresh();
+    } catch (error) { setActionError(getAuthErrorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function updateFields(id: string, values: Partial<Input>, message: (record: T) => string) {
+    if (busy || action) return;
+    setBusy(true); setActionError(''); setNotice('');
+    try {
+      const record = await api.update(token, id, values);
+      setNotice(message(record));
+      refresh();
     } catch (error) { setActionError(getAuthErrorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -91,9 +103,19 @@ export function useRecordManagement<T extends RecordItem, Input>(token: string, 
     finally { setBusy(false); }
   }
 
+  async function completeCustomAction(operation: (record: T) => Promise<T>, message: (record: T) => string) {
+    if (busy || action?.kind !== 'custom') return;
+    setBusy(true); setActionError(''); setNotice('');
+    try {
+      const record = await operation(action.record);
+      setNotice(message(record));
+      setAction(null); refresh();
+    } catch (error) { setActionError(getAuthErrorMessage(error)); }
+    finally { setBusy(false); }
+  }
   function cancelAction() { setAction(null); setActionError(''); }
 
   return { search, setSearch, query, setQuery, result, loading, listError, action, actionError, busy, notice,
-    actionHeading, submitSearch, add, open, save, retire, cancelAction, refresh,
+    actionHeading, submitSearch, add, open, save, updateFields, retire, completeCustomAction, cancelAction, refresh,
     pages: Math.max(1, Math.ceil((result?.total ?? 0) / pageSize)) };
 }

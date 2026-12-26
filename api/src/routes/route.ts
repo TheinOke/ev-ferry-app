@@ -1,9 +1,12 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import { createAuthRouter } from './auth.route.js';
+import { createBusRouter } from './bus.route.js';
+import { createDriverRouter } from './driver.route.js';
 import { createDocumentationRouter } from './documentation.route.js';
 import { createHealthRouter } from './health.route.js';
 import { createLineRouter } from './line.route.js';
+import { createScheduleRouter } from './schedule.route.js';
 import { createStopRouter } from './stop.route.js';
 
 export function createRouter(database: Pool): Router {
@@ -20,6 +23,9 @@ export function createRouter(database: Pool): Router {
     router.use('/auth', createAuthRouter(database, key));
     router.use('/lines', createLineRouter(database, key));
     router.use('/stops', createStopRouter(database, key));
+    router.use('/buses', createBusRouter(database, key));
+    router.use('/drivers', createDriverRouter(database, key));
+    router.use(createScheduleRouter(database, key));
   }
   return router;
 }

@@ -20,9 +20,9 @@ export function createAccessTokens(secret: Buffer) {
   const expiresIn = 15 * 60;
 
   return {
-    async sign({ sub, roles, companyAccess }: AccountAccess) {
+    async sign({ sub, roles, companyAccess, sessionVersion }: AccountAccess) {
       const issuedAt = Math.floor(Date.now() / 1_000);
-      const accessToken = await new SignJWT({ roles, companyAccess })
+      const accessToken = await new SignJWT({ roles, companyAccess, sessionVersion })
         .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
         .setSubject(sub).setIssuer(issuer).setAudience(audience)
         .setJti(randomUUID())
@@ -35,16 +35,17 @@ export function createAccessTokens(secret: Buffer) {
         issuer, audience, algorithms: ['HS256'], typ: 'JWT',
         requiredClaims: ['exp', 'iat', 'sub'], maxTokenAge: expiresIn,
       });
-      const { sub, roles, companyAccess, jti, iat, exp } = payload;
+      const { sub, roles, companyAccess, jti, iat, exp, sessionVersion = 0 } = payload;
       if (!isUuid(sub) || !Array.isArray(roles) || !roles.every(role => typeof role === 'string')
           || typeof iat !== 'number' || typeof exp !== 'number'
+          || typeof sessionVersion !== 'number' || !Number.isSafeInteger(sessionVersion) || sessionVersion < 0
           || (jti !== undefined && !isUuid(jti))
           || !companyAccess || typeof companyAccess !== 'object'
           || !('all' in companyAccess) || typeof companyAccess.all !== 'boolean'
           || !('companyIds' in companyAccess) || !Array.isArray(companyAccess.companyIds)
           || !companyAccess.companyIds.every(isUuid)) return null;
       // Earlier preview tokens have no jti. Their signed issue time identifies them until they expire.
-      return { sub, roles, companyAccess: { all: companyAccess.all, companyIds: companyAccess.companyIds },
+      return { sub, roles, sessionVersion, companyAccess: { all: companyAccess.all, companyIds: companyAccess.companyIds },
         tokenId: jti ?? `legacy:${iat}`, expiresAt: new Date(exp * 1_000) };
     },
   };

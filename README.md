@@ -125,6 +125,17 @@ been referenced by a route, rider assignment, or dated departure, its coordinate
 are locked. Active references block retirement with `409`. The five `/stops`
 endpoints and their models are documented in Swagger.
 
+The five protected `/buses` endpoints are available in Swagger. Root and
+Dispatcher can register vehicles, search and filter by availability, edit details,
+and retire buses. Marking a bus unavailable blocks new assignments immediately.
+Current dated assignments lock its capacity, and active dated or weekly
+assignments must be resolved before retirement.
+
+The [Buses dashboard](http://localhost:5173/#/buses) provides vehicle
+registration, details, editing, retirement, search, status and availability
+filters, and a direct availability switch. Seat capacity editing is disabled
+while the bus has an active dated assignment.
+
 Run database tests against the isolated PostgreSQL 17 container. Its test
 data is disposable and separate from the development volume.
 

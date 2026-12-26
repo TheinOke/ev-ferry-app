@@ -39,6 +39,10 @@ export function authenticateAccess(
       response.status(503).json({ error: 'Account access temporarily unavailable' });
       return;
     }
+    if (current && current.sessionVersion !== claims.sessionVersion) {
+      response.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'This access token has been revoked' });
+      return;
+    }
     const roles = claims.roles.filter(role => current?.roles.includes(role));
     if (!current || roles.length === 0) {
       response.status(403).json({ error: 'Account access is no longer available' });
@@ -47,6 +51,7 @@ export function authenticateAccess(
 
     const access: AccountAccess = {
       sub: claims.sub,
+      sessionVersion: claims.sessionVersion,
       roles,
       companyAccess: {
         all: roles.includes('root_admin') && claims.companyAccess.all && current.companyAccess.all,
