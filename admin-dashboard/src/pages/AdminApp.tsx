@@ -1,5 +1,5 @@
 /** Owns the authenticated application session and controls the sign-in and dashboard views. */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthRequestError, signOut } from '../ApiRequests/internal/auth';
 import type { DashboardSession } from '../Models/AccountAccess';
 import { loadDashboardSession } from '../utility/accountAccess';
@@ -12,6 +12,10 @@ export function AdminApp() {
   const [notice, setNotice] = useState('');
   const token = session?.token;
   const expiresAt = session?.expiresAt;
+  const onSessionRevoked = useCallback((message: string) => {
+    setSession(null);
+    setNotice(message);
+  }, []);
 
   useEffect(() => {
     if (!token || !expiresAt) return;
@@ -53,7 +57,7 @@ export function AdminApp() {
     };
   }, [token, expiresAt]);
 
-  return session ? <Dashboard session={session} onSignOut={() => {
+  return session ? <Dashboard session={session} onSessionRevoked={onSessionRevoked} onSignOut={() => {
     const token = session.token;
     setSession(null);
     setNotice('Signing out…');

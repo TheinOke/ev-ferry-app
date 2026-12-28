@@ -101,12 +101,55 @@ const scheduleRequest = (properties: Record<string, object>, required: string[] 
   ({ type:'object', properties, required, additionalProperties:false });
 const listSchema = (name: string) => object({items:{type:'array',items:ref(name)},page:{type:'integer'},pageSize:{type:'integer'},total:{type:'integer'}});
 const retiredResponse = { ...scheduleErrors, 204:{description:'Retired; historical records preserved'} };
+const staffRole = { type:'string',enum:['root_admin','dispatcher','company_hr'] };
+const userRole = { type:'string',enum:['root_admin','dispatcher','company_hr','driver','rider'] };
+const userStatus = { type:'string',enum:['active','inactive','retired'] };
+const userAccessInput = {
+  staffRoles:{type:'array',uniqueItems:true,items:staffRole},
+  companyIds:{type:'array',uniqueItems:true,items:uuid,description:'At least one active company is required when Company HR is selected'},
+};
+const userErrors = { ...accessErrors,400:error('Invalid user request'),404:error('User not found'),
+  409:error('Duplicate phone, protected Root account, active assignments or bookings, or retired account'),413:error('Request exceeds 16 KB') };
+const userResponse = (name:string, label:string, code=200) =>
+  ({...userErrors,[code]:{description:label,content:json(ref(name))}});
+const userParams = [queryParam('search',{type:'string'}),queryParam('role',userRole),
+  queryParam('companyId',uuid,'Filter by assigned Company HR company'),
+  queryParam('status',{type:'string',enum:['active','inactive','retired','all'],default:'all'}),
+  queryParam('page',{type:'integer',minimum:1,default:1}),queryParam('pageSize',{type:'integer',minimum:1,maximum:100,default:25})];
 export const openApi = {
   openapi: '3.0.3',
   info: { title: 'EV Ferry API', version: '1.0.0' },
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
     schemas: {
+      AuditEvent: object({id:uuid,actorAccountId:uuid,actorName:{type:'string',nullable:true},resource:lineText,
+        operation:{type:'string'},recordId:{type:'string'},occurredAt:dateTime}),
+      AuditEventListResponse:listSchema('AuditEvent'),
+      AuditResources:object({resources:{type:'array',items:{type:'string'}}}),
+      ManagedCompany: object({id:uuid,code:lineText,name:lineText,status:lineStatus,createdAt:dateTime,
+        retiredAt:{...dateTime,nullable:true},activeHrCount:{type:'integer'},enrolledRiderCount:{type:'integer'},pendingRegistrationCount:{type:'integer'}}),
+      CompanyListResponse: listSchema('ManagedCompany'),
+      CompanyDetails: {allOf:[ref('ManagedCompany'),object({
+        currentBillingAgreement:{...object({agreementId:uuid,monthlyFeeMmk:{type:'string'},effectiveFrom:date,effectiveUntil:{...date,nullable:true}}),nullable:true},
+        retirementBlockers:object({currentOrFutureMemberships:{type:'integer'},confirmedSponsoredBookings:{type:'integer'},activeCoveredRides:{type:'integer'}})
+      })]},
+      CreateCompanyRequest:scheduleRequest({code:lineText,name:lineText},['code','name']),
+      UpdateCompanyRequest:{...scheduleRequest({code:lineText,name:lineText}),minProperties:1},
+      RoleDefinition: object({role:userRole,name:lineText,description:lineText,assignable:{type:'boolean'}}),
+      RoleListResponse: object({items:{type:'array',items:ref('RoleDefinition')}}),
+      User: object({id:uuid,fullName:lineText,phone:{...phone,nullable:true},phoneVerified:{type:'boolean'},
+        roles:{type:'array',items:userRole},staffRoles:{type:'array',items:staffRole},
+        companyAccess:object({all:{type:'boolean'},companies:{type:'array',items:object({id:uuid,name:lineText})}}),
+        status:userStatus,driverId:nullableUuid,riderId:nullableUuid,createdAt:dateTime,disabledAt:{...dateTime,nullable:true},
+        retiredAt:{...dateTime,nullable:true},self:{type:'boolean'},deactivationLocked:{type:'boolean'},
+        phoneChangeLocked:{type:'boolean'},rootRemovalLocked:{type:'boolean'}}),
+      UserListResponse: listSchema('User'),
+      CreateUserRequest: scheduleRequest({fullName:lineText,phone,...userAccessInput,
+        staffRoles:{...userAccessInput.staffRoles,minItems:1}},['fullName','phone','staffRoles','companyIds']),
+      UpdateUserRequest: scheduleRequest({fullName:lineText},['fullName']),
+      ChangeUserPhoneRequest: scheduleRequest({phone},['phone']),
+      UpdateUserAccessRequest: scheduleRequest(userAccessInput,['staffRoles','companyIds']),
+      UpdateUserStatusRequest: scheduleRequest({status:{type:'string',enum:['active','inactive']}},['status']),
       Route: object({id:uuid,routeVersionId:uuid,version:{type:'integer'},lineId:uuid,lineName:lineText,
         name:lineText,serviceType,...windowOutput,description,stops:{type:'array',items:routeStop},latest:{type:'boolean'},
         retirementLocked:{type:'boolean'},status:lineStatus,retiredAt:{...dateTime,nullable:true}}),
@@ -163,6 +206,64 @@ export const openApi = {
     },
   },
   paths: {
+    '/roles': {
+      get:{tags:['Users & Roles'],security,summary:'List fixed roles and management permissions (Root only)',responses:userResponse('RoleListResponse','Role definitions')},
+    },
+    '/audit-logs': {
+      get:{tags:['Audit Log'],security,summary:'List administrative events (Root only)',
+        parameters:[...pagingParams.filter(parameter=>parameter.name!=='companyId'),queryParam('resource',{type:'string'}),
+          queryParam('operation',{type:'string',enum:['INSERT','UPDATE','DELETE']}),queryParam('actorId',uuid),
+          queryParam('from',date,'Yangon calendar date'),queryParam('to',date,'Inclusive Yangon calendar date')],
+        responses:{...accessErrors,400:error('Invalid audit filters'),200:{description:'Paginated audit events',content:json(ref('AuditEventListResponse'))}}},
+    },
+    '/audit-logs/resources': {
+      get:{tags:['Audit Log'],security,summary:'List audited resources (Root only)',
+        responses:{...accessErrors,200:{description:'Audited resources',content:json(ref('AuditResources'))}}},
+    },
+    '/audit-logs/{auditId}': {
+      get:{tags:['Audit Log'],security,summary:'Get an audit event (Root only)',parameters:[pathId('auditId')],
+        responses:{...accessErrors,400:error('Invalid audit ID'),404:error('Audit event not found'),
+          200:{description:'Audit event',content:json(ref('AuditEvent'))}}},
+    },
+    '/companies': {
+      get:{tags:['Companies'],security,summary:'List companies and enrollment counts (Root only)',
+        parameters:[...pagingParams.filter(parameter=>parameter.name!=='companyId'),lifecycleParam],
+        responses:{...accessErrors,400:error('Invalid company query'),200:{description:'Paginated companies',content:json(ref('CompanyListResponse'))}}},
+      post:{tags:['Companies'],security,summary:'Create company (Root only)',requestBody:scheduleBody('CreateCompanyRequest'),
+        responses:{...accessErrors,400:error('Invalid company request'),409:error('Company code already exists'),
+          201:{description:'Company created',content:json(ref('ManagedCompany'))}}},
+    },
+    '/companies/{companyId}': {
+      get:{tags:['Companies'],security,summary:'View company and read-only billing agreement (Root only)',parameters:[pathId('companyId')],
+        responses:{...accessErrors,400:error('Invalid company ID'),404:error('Company not found'),
+          200:{description:'Company details',content:json(ref('CompanyDetails'))}}},
+      patch:{tags:['Companies'],security,summary:'Update active company (Root only)',parameters:[pathId('companyId')],requestBody:scheduleBody('UpdateCompanyRequest'),
+        responses:{...accessErrors,400:error('Invalid company request'),404:error('Company not found'),409:error('Duplicate code or retired company'),
+          200:{description:'Company updated',content:json(ref('ManagedCompany'))}}},
+      delete:{tags:['Companies'],security,summary:'Retire a company after resolving active ferry obligations (Root only)',parameters:[pathId('companyId')],
+        responses:{...accessErrors,400:error('Invalid company ID'),404:error('Company not found'),409:error('Active ferry obligations'),
+          204:{description:'Company retired; history preserved'}}},
+    },
+    '/users': {
+      get:{tags:['Users & Roles'],security,summary:'List all accounts (Root only)',parameters:userParams,responses:userResponse('UserListResponse','Paginated accounts')},
+      post:{tags:['Users & Roles'],security,summary:'Create a staff account with roles and company assignments (Root only)',requestBody:scheduleBody('CreateUserRequest'),responses:userResponse('User','Staff account created',201)},
+    },
+    '/users/{userId}': {
+      get:{tags:['Users & Roles'],security,summary:'View user details (Root only)',parameters:[pathId('userId')],responses:userResponse('User','Account details')},
+      patch:{tags:['Users & Roles'],security,summary:'Change user display name (Root only)',parameters:[pathId('userId')],requestBody:scheduleBody('UpdateUserRequest'),responses:userResponse('User','Account updated')},
+    },
+    '/users/{userId}/phone': {
+      patch:{tags:['Users & Roles'],security,summary:'Change account phone and revoke sessions (Root only)',description:'Resets phone verification and outstanding OTPs. Running driver departures require replacement first.',parameters:[pathId('userId')],requestBody:scheduleBody('ChangeUserPhoneRequest'),responses:userResponse('User','Phone changed')},
+    },
+    '/users/{userId}/access': {
+      put:{tags:['Users & Roles'],security,summary:'Replace staff roles and company assignments (Root only)',description:'Effective permission changes revoke all sessions. Driver and Rider roles are derived from linked profiles. Self-removal of Root access is forbidden.',parameters:[pathId('userId')],requestBody:scheduleBody('UpdateUserAccessRequest'),responses:userResponse('User','Permissions updated')},
+    },
+    '/users/{userId}/status': {
+      patch:{tags:['Users & Roles'],security,summary:'Deactivate or reactivate an account (Root only)',description:'Deactivation requires drivers to resolve active assignments and riders to resolve active bookings. Root cannot deactivate their own account.',parameters:[pathId('userId')],requestBody:scheduleBody('UpdateUserStatusRequest'),responses:userResponse('User','Account status updated')},
+    },
+    '/users/{userId}/revoke-sessions': {
+      post:{tags:['Users & Roles'],security,summary:'Revoke every access token and outstanding OTP for an account (Root only)',parameters:[pathId('userId')],responses:{...userErrors,204:{description:'All account sessions revoked'}}},
+    },
     '/routes': {
       get:{tags:['Routes'],security,summary:'List latest route versions',parameters:[...pagingParams,lifecycleParam,queryParam('lineId',uuid),queryParam('serviceType',serviceType)],responses:scheduleResponse('RouteListResponse','Paginated routes')},
       post:{tags:['Routes'],security,summary:'Create a route with ordered stops and configurable service hours',description:'Overlapping service windows are allowed. An end time earlier than the start means overnight service.',requestBody:scheduleBody('CreateRouteRequest'),responses:scheduleResponse('Route','Route created',201)},

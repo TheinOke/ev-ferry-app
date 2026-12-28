@@ -1,5 +1,5 @@
 /** Renders the signed-in workspace, navigation, company scope, and page destinations. */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getCompanies } from '../ApiRequests/internal/auth';
 import { getApiHealth } from '../ApiRequests/internal/health';
 import { DashboardNavigation } from '../components/DashboardNavigation';
@@ -11,12 +11,15 @@ import { canUseCompanies, getAuthErrorMessage } from '../utility/accountAccess';
 import { apiHealthLabel } from '../utility/apiHealthLabel';
 import { resolveDashboardNavigation } from '../utility/dashboardNavigation';
 import { Companies } from './Companies';
+import { AuditLog } from './AuditLog';
+import { CompanyManagement } from './CompanyManagement';
 import { Lines } from './Lines';
 import { Stops } from './Stops';
 import { Buses } from './Buses';
 import { Drivers } from './Drivers';
 import { Routes } from './Routes';
 import { WeeklyTimetables } from './WeeklyTimetables';
+const UsersAndRoles = lazy(() => import('./UsersAndRoles').then(module => ({ default: module.UsersAndRoles })));
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR' };
 
@@ -53,10 +56,11 @@ function Overview({ session }: { session: DashboardSession }) {
 }
 
 /** Selects the component for the resolved route or displays the relevant access or placeholder view. */
-function DashboardDestination({ route, session, companyName }: {
+function DashboardDestination({ route, session, companyName, onSessionRevoked }: {
   route: ReturnType<typeof resolveDashboardNavigation>;
   session: DashboardSession;
   companyName?: string;
+  onSessionRevoked: (message: string) => void;
 }) {
   if (route.denied || !route.page) return <section className="workspace-panel dashboard-destination">
     <h2>{route.denied ? 'Access denied' : 'Page not found'}</h2>
@@ -65,12 +69,17 @@ function DashboardDestination({ route, session, companyName }: {
   </section>;
 
   if (route.path === '/') return <Overview session={session} />;
+  if (route.path === '/audit-log') return <AuditLog token={session.token} />;
   if (route.path === '/lines') return <Lines token={session.token} />;
   if (route.path === '/stops') return <Stops token={session.token} />;
   if (route.path === '/buses') return <Buses token={session.token} />;
   if (route.path === '/drivers') return <Drivers token={session.token} />;
   if (route.path === '/routes') return <Routes token={session.token} />;
   if (route.path === '/weekly-timetables') return <WeeklyTimetables token={session.token} />;
+  if (route.path === '/users-and-roles') return <Suspense fallback={<p className="muted" role="status">Loading Users &amp; Roles…</p>}>
+    <UsersAndRoles key={window.location.hash} token={session.token} onSessionRevoked={onSessionRevoked}
+      initialCompanyId={new URLSearchParams(window.location.hash.split('?')[1]).get('companyId') ?? undefined} />
+  </Suspense>;
 
   return <section className="workspace-panel dashboard-destination">
     <h2>{route.page.label}</h2>
@@ -82,11 +91,14 @@ function DashboardDestination({ route, session, companyName }: {
 }
 
 /** Renders the dashboard shell and maintains the authorized company selection. */
-export function Dashboard({ session, onSignOut }: { session: DashboardSession; onSignOut: () => void }) {
+export function Dashboard({ session, onSignOut, onSessionRevoked }: {
+  session: DashboardSession; onSignOut: () => void; onSessionRevoked: (message: string) => void;
+}) {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
   const [directory, setDirectory] = useState<{ companies: Company[] | null; error: string }>({ companies: null, error: '' });
   const [selection, setSelection] = useState('');
   const [retry, setRetry] = useState(0);
+  const refreshDirectory = useCallback(() => setRetry(current => current + 1), []);
   const companyAllowed = canUseCompanies(session.access);
   const { all, companyIds } = session.access.companyAccess;
 
@@ -119,11 +131,13 @@ export function Dashboard({ session, onSignOut }: { session: DashboardSession; o
       <div className="dashboard-layout">
         <DashboardNavigation groups={route.groups} path={route.denied ? '' : route.path} />
         <div className="dashboard-content">
-          {route.path === '/companies' && !route.denied ? <Companies companies={companies} allCompanies={all}
+          {route.path === '/companies' && !route.denied ? <>
+            {session.access.roles.includes('root_admin') && <CompanyManagement token={session.token} onDirectoryChanged={refreshDirectory} />}
+            <Companies companies={companies} allCompanies={all} heading={all ? 'Company workspace' : 'Companies'}
             selectedId={selectedId} error={directory.error} onSelect={setSelection} onRetry={() => {
               setDirectory({ companies: null, error: '' });
               setRetry(current => current + 1);
-            }} /> : <DashboardDestination route={route} session={session} companyName={routeCompany?.name} />}
+            }} /></> : <DashboardDestination route={route} session={session} companyName={routeCompany?.name} onSessionRevoked={onSessionRevoked} />}
         </div>
       </div>
     </main>

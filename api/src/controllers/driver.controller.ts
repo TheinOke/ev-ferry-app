@@ -9,6 +9,8 @@ function respondToError(response: Response, error: unknown) {
   const dbError = error as { code?: string; constraint?: string; message?: string } | undefined;
   if (dbError?.code === '23505' && dbError.constraint === 'accounts_live_phone') {
     response.status(409).json({ error: 'An account with this phone number already exists' });
+  } else if (dbError?.code === '23514' && dbError.constraint === 'driver_account_inactive') {
+    response.status(409).json({ error: 'Reactivate the driver account before making it available' });
   } else if (dbError?.code === '23514' && dbError.constraint === 'driver_running_departure') {
     response.status(409).json({ error: 'Replace the driver on running departures before making this change' });
   } else if ((dbError?.code === '23514' && dbError.constraint === 'driver_has_active_assignments')

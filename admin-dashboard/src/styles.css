@@ -84,6 +84,22 @@
   .line-status-active { @apply bg-teal-100 text-teal-900; }
   .line-status-retired { @apply bg-slate-200 text-slate-700; }
   .line-pagination { @apply mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600; }
+  /* Root user directory and permission editors. */
+  .user-table { @apply min-w-[48rem]; }
+  .company-table { @apply min-w-[48rem]; }
+  .audit-table { @apply min-w-[48rem]; }
+  .user-role-badges { @apply flex flex-wrap gap-1; }
+  .user-role-badge { @apply rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700; }
+  .user-self-label { @apply ml-2 text-xs font-medium text-teal-800; }
+  .user-status-inactive { @apply inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold capitalize text-amber-900; }
+  .user-role-options { @apply grid gap-2 sm:grid-cols-2; }
+  .line-form .user-role-option, .line-form .user-company-option { @apply flex items-start gap-2 rounded-lg border border-slate-200 p-3; }
+  .user-option-description { @apply mt-1 block text-xs font-normal leading-relaxed text-slate-600; }
+  .user-company-options { @apply grid gap-2 sm:grid-cols-2; }
+  .line-form .user-role-option input, .line-form .user-company-option input, .line-form .user-confirmation input {
+    @apply mt-0.5 size-4 min-h-0 w-4 shrink-0 accent-teal-700;
+  }
+  .line-form .user-confirmation { @apply flex items-start gap-2; }
   /* Map containers and custom stop markers. */
   .stop-location-map { @apply h-72 w-full rounded-lg border border-slate-200 bg-slate-100 sm:h-96; }
   .stop-map-marker { @apply grid place-items-center rounded-full border-2 border-white bg-teal-700 shadow-md shadow-slate-900/40; }
