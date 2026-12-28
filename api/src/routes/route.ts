@@ -4,6 +4,7 @@ import { createAuthRouter } from './auth.route.js';
 import { createAuditRouter } from './audit.route.js';
 import { createBusRouter } from './bus.route.js';
 import { createCompanyRouter } from './company.route.js';
+import { createCompanyRosterRouter } from './company-roster.route.js';
 import { createDriverRouter } from './driver.route.js';
 import { createDocumentationRouter } from './documentation.route.js';
 import { createHealthRouter } from './health.route.js';
@@ -29,6 +30,7 @@ export function createRouter(database: Pool): Router {
     router.use('/lines', createLineRouter(database, key));
     router.use('/stops', createStopRouter(database, key));
     router.use('/buses', createBusRouter(database, key));
+    router.use(createCompanyRosterRouter(database,key));
     router.use('/companies', createCompanyRouter(database, key));
     router.use('/drivers', createDriverRouter(database, key));
     router.use(createScheduleRouter(database, key));

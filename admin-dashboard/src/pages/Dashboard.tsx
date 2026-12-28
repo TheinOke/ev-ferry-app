@@ -21,6 +21,7 @@ import { Routes } from './Routes';
 import { WeeklyTimetables } from './WeeklyTimetables';
 const UsersAndRoles = lazy(() => import('./UsersAndRoles').then(module => ({ default: module.UsersAndRoles })));
 const RegularRiders = lazy(() => import('./RegularRiders').then(module => ({ default: module.RegularRiders })));
+const CompanyRiderRoster = lazy(() => import('./CompanyRiderRoster').then(module => ({default:module.CompanyRiderRoster})));
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR', rider_support: 'Rider Support' };
 
@@ -132,7 +133,7 @@ export function Dashboard({ session, onSignOut, onSessionRevoked }: {
   const selectedId = companies?.some(company => company.id === selection) ? selection : (all ? '' : companies?.[0]?.id ?? '');
   const route = resolveDashboardNavigation(hash, session, selectedId || undefined);
   const routeCompany = companies?.find(company => company.id === route.companyId);
-  if (route.companyId && companies && !routeCompany) route.denied = true;
+  if (route.companyId && companies && !routeCompany && !(all && route.pagePath==='/rider-roster')) route.denied = true;
 
   return (
     <main className="workspace dashboard-shell">
@@ -152,7 +153,9 @@ export function Dashboard({ session, onSignOut, onSessionRevoked }: {
             selectedId={selectedId} error={directory.error} onSelect={setSelection} onRetry={() => {
               setDirectory({ companies: null, error: '' });
               setRetry(current => current + 1);
-            }} /></> : <DashboardDestination route={route} session={session} companyName={routeCompany?.name} onSessionRevoked={onSessionRevoked} />}
+            }} /></> : route.pagePath==='/rider-roster'&&!route.denied ? <Suspense fallback={<p className="muted">Loading Rider Roster…</p>}>
+              <CompanyRiderRoster token={session.token} companyId={route.companyId} membershipId={route.membershipId} companies={companies} root={all} directoryError={directory.error}/>
+            </Suspense> : <DashboardDestination route={route} session={session} companyName={routeCompany?.name} onSessionRevoked={onSessionRevoked} />}
         </div>
       </div>
     </main>

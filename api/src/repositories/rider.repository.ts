@@ -49,6 +49,11 @@ export function createRiderRepository(pool: Pool) {
         'SELECT ev_ferry.customer_service_rider_challenge($1) AS result',[challenge])).rows[0].result,true);
     },
     async issue(actor: string | null, id: string, input: RiderChallengeInput, digest: Buffer) {
+      if (input.companyId) {
+        if (!actor) throw new Error('Company phone verification requires an actor');
+        return mutation<RiderChallenge | null>(actor,'SELECT ev_ferry.issue_company_phone_challenge($1,$2,$3,$4,$5,$6) AS result',
+          [input.companyId,input.membershipId ?? null,id,input.phone ?? null,digest,input.previous ?? null]);
+      }
       const sql = 'SELECT ev_ferry.issue_rider_identity_challenge($1,$2,$3,$4,$5,$6,$7) AS result';
       const values = [id, input.purpose, input.phone ?? null, input.fullName ?? null, input.riderId ?? null, digest, input.previous ?? null];
       return actor ? mutation<RiderChallenge | null>(actor, sql, values)

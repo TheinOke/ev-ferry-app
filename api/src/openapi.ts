@@ -103,6 +103,19 @@ const dateTime = { type: 'string', format: 'date-time' };
 const ref = (name: string) => ({ $ref: '#/components/schemas/' + name });
 const queryParam = (name: string, schema: object, description?: string) => ({ name, in: 'query', schema, description });
 const pathId = (name: string) => ({ name, in: 'path', required: true, schema: uuid });
+const enrollmentStatus={type:'string',enum:['active','upcoming','ended','cancelled']};
+const onboardingStatus={type:'string',enum:['pending_verification','linked','account_unavailable']};
+const rosterInput=object({employeeName:lineText,startsOn:date,lastServiceDay:{...date,nullable:true}});
+const rosterMember=object({membershipId:uuid,companyId:uuid,companyName:lineText,riderId:nullableUuid,employeeName:lineText,phone,
+ startsOn:date,lastServiceDay:{...date,nullable:true},enrollmentStatus,onboardingStatus,registeredAt:{...dateTime,nullable:true},
+ linkedAt:{...dateTime,nullable:true},offPeakApproved:{type:'boolean'},companyRetired:{type:'boolean'},cancelledAt:{...dateTime,nullable:true}});
+const rosterList=object({items:{type:'array',items:rosterMember},total:{type:'integer'},page:{type:'integer'},pageSize:{type:'integer'},
+ summary:object({active:{type:'integer'},pending:{type:'integer'},upcoming:{type:'integer'},ended:{type:'integer'}})});
+const rosterParams=[pathId('companyId'),pathId('membershipId')];
+const rosterPreview=object({assignments:{type:'integer'},bookings:{type:'array',items:object({id:uuid,departureId:uuid,serviceDate:date,status:lineText})},
+ offers:{type:'array',items:object({id:uuid,bookingId:uuid,departureId:uuid,serviceDate:date})}});
+const rosterHistory={type:'array',items:object({id:uuid,eventType:lineText,actorName:lineText,occurredAt:dateTime,reason:{...lineText,nullable:true},
+ previousEffective:{...lineText,nullable:true},newEffective:{...lineText,nullable:true},changeSummary:{type:'object',nullable:true}})};
 const companyParam = queryParam('companyId', uuid, 'Required for Company HR; scoped to assigned company');
 const pagingParams = [queryParam('search', {type:'string'}),queryParam('page',{type:'integer',minimum:1,default:1}),
   queryParam('pageSize',{type:'integer',minimum:1,maximum:100,default:25}),companyParam];
@@ -400,6 +413,46 @@ export const openApi = {
           200: { description: 'Dispatch access granted', content: json(object({ allowed })) },
         },
       },
+    },
+    '/companies/{companyId}/roster': {
+      get:{tags:['Company Rider Roster'],security,summary:'Read assigned company roster',parameters:[pathId('companyId'),queryParam('search',{type:'string'}),
+        queryParam('enrollmentStatus',enrollmentStatus),queryParam('onboardingStatus',onboardingStatus),queryParam('effectiveOn',date),queryParam('page',{type:'integer',minimum:1}),queryParam('pageSize',{type:'integer',minimum:1,maximum:100})],responses:riderResponse(rosterList)},
+      post:{tags:['Company Rider Roster'],security,summary:'Register employee enrollment',parameters:[pathId('companyId')],
+        requestBody:riderBody(object({...rosterInput.properties,phone})),responses:riderResponse(rosterMember,201)},
+    },
+    '/companies/{companyId}/roster/{membershipId}': {
+      get:{tags:['Company Rider Roster'],security,summary:'Read employee enrollment',parameters:rosterParams,responses:riderResponse(rosterMember)},
+      patch:{tags:['Company Rider Roster'],security,summary:'Edit company-specific employee and eligible dates',parameters:rosterParams,requestBody:riderBody(rosterInput),responses:riderResponse(rosterMember)},
+    },
+    '/companies/{companyId}/roster/{membershipId}/history': {
+      get:{tags:['Company Rider Roster'],security,summary:'Read company enrollment history',parameters:rosterParams,responses:riderResponse(rosterHistory)},
+    },
+    '/companies/{companyId}/roster/{membershipId}/pending-phone': {
+      patch:{tags:['Company Rider Roster'],security,summary:'Correct an unlinked enrollment phone',parameters:rosterParams,requestBody:riderBody(object({phone,reason:lineText})),responses:riderResponse(rosterMember)},
+    },
+    '/companies/{companyId}/roster/{membershipId}/phone-change': {
+      post:{tags:['Company Rider Roster'],security,summary:'Initiate verified linked employee phone change',parameters:rosterParams,requestBody:riderBody(object({newPhone:phone})),responses:riderResponse(riderChallenge,201)},
+    },
+    '/companies/{companyId}/roster/identity-challenges/{challengeId}': {
+      get:{tags:['Company Rider Roster'],security,summary:'Read scoped verification status',parameters:[pathId('companyId'),pathId('challengeId')],responses:riderResponse(riderChallenge)},
+    },
+    '/companies/{companyId}/roster/identity-challenges/{challengeId}/resend': {
+      post:{tags:['Company Rider Roster'],security,summary:'Resend linked employee phone verification',parameters:[pathId('companyId'),pathId('challengeId')],responses:riderResponse(riderChallenge,201)},
+    },
+    '/companies/{companyId}/roster/{membershipId}/end-preview': {
+      get:{tags:['Company Rider Roster'],security,summary:'Preview affected services before enrollment end',parameters:[...rosterParams,{...queryParam('firstIneligibleDate',date),required:true}],responses:riderResponse(rosterPreview)},
+    },
+    '/companies/{companyId}/roster/{membershipId}/end': {
+      post:{tags:['Company Rider Roster'],security,summary:'End company enrollment',parameters:rosterParams,requestBody:riderBody(object({firstIneligibleDate:date,reason:lineText})),responses:riderResponse(rosterMember)},
+    },
+    '/companies/{companyId}/roster/{membershipId}/cancel': {
+      post:{tags:['Company Rider Roster'],security,summary:'Cancel unused enrollment',parameters:rosterParams,requestBody:riderBody(object({reason:lineText})),responses:riderResponse(rosterMember)},
+    },
+    '/rider/company-enrollments': {
+      get:{tags:['Rider authentication'],security,summary:'List own active and upcoming company enrollments',responses:riderResponse(object({items:{type:'array',items:rosterMember}}))},
+    },
+    '/rider/company-enrollments/claim': {
+      post:{tags:['Rider authentication'],security,summary:'Link eligible enrollments to verified rider',responses:riderResponse(object({linkedCount:{type:'integer'},items:{type:'array',items:rosterMember},pendingResolution:{type:'boolean'}}))},
     },
     '/customer-service/riders': {
       get:{tags:['Customer Service'],security,summary:'List regular riders within staff scope',parameters:[

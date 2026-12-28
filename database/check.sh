@@ -22,3 +22,6 @@ fi
 if [ "$target" -ge 26 ]; then
   sh /database/tests/rider-restriction-race.sh
 fi
+if [ "$target" -ge 34 ]; then
+  sh /database/tests/company-roster-race.sh
+fi

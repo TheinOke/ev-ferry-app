@@ -34,6 +34,8 @@ export interface RiderChallengeInput {
   fullName?: string;
   riderId?: string;
   previous?: string;
+  companyId?: string;
+  membershipId?: string;
 }
 export interface RiderChallenge {
   id?: string;

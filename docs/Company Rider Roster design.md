@@ -1,6 +1,8 @@
 # Company Rider Roster
 
-**Status:** Proposed design for review. This module covers HR registration and management of company ferry enrollments, shared rider onboarding, and enrollment lifecycle. No API, dashboard or PostgreSQL changes have been made for this design.
+**Status:** Implemented in PostgreSQL migrations 032–036, the Express API and React dashboard. The module covers HR registration and management of company ferry enrollments, shared rider onboarding, and enrollment lifecycle.
+
+The Android-facing claim and verification endpoints share the existing development OTP preview; live SMS delivery and the Android screens remain part of the mobile authentication workstream. Registration starts today or later. An enrollment that has started and supports historical service must use effective end dates rather than withdrawal of its historical record.
 
 ## 1. Features and business rules
 
@@ -155,7 +157,7 @@ Verify actual query plans (`EXPLAIN (ANALYZE, BUFFERS)`) for company, name and p
 
 ## 3. Database queries and operations
 
-All SQL here is a design reference. Parameters are bound through the future API repository. First validate `can_read_company(company_id)` for reads and `can_manage_company(company_id)` for mutations. Recheck current HR authorization and lock the relevant identity inside each transaction. Because baseline direct account RLS hides employee identities from HR, expose only authorized roster fields through a purpose-specific function using owner-visible joins.
+The SQL examples describe the implemented operations. Parameters are bound through the API repository. Reads validate `can_read_company(company_id)` and mutations validate `can_manage_company(company_id)`. Current HR authorization is rechecked and the relevant identity is locked inside the write transaction. Because account RLS hides employee identities from HR, authorized roster fields are returned through purpose-specific owner-visible functions.
 
 ### 3.1 Company roster list
 
@@ -514,7 +516,7 @@ If blocking sponsored bookings exist, show scoped trips for dispatch resolution 
 
 Required scenarios include same-phone concurrent enrollment by two companies, linked-versus-pending overlap, sequential nonoverlapping enrollment, blocked restricted rider enrollment, proper access restoration after ending a membership, no information exposure to former HR, existing sponsored boarding unaffected for still-eligible dates, protected historical sponsorship, and safe retries. Run the existing PostgreSQL, concurrency, API and UI regression suites in Docker before deploying.
 
-### Decisions proposed for approval
+### Implemented lifecycle decisions
 
 1. HR maintains a company-specific employee name and registers the phone. The shared account and rider IDs continue across employment changes.
 2. Verified linkage may prepare upcoming, nonoverlapping enrollments; eligibility starts only on their service date.
