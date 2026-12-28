@@ -26,3 +26,4 @@ export interface CompanyRosterQuery {
   pageSize: number;
 }
 export interface RosterMemberInput { employeeName: string; startsOn: string; lastServiceDay: string | null }
+export interface RosterBatchRow extends RosterMemberInput { rowNumber:number; phone:string }

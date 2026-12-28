@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { json,Router } from 'express';
 import type { Pool } from 'pg';
 import { createCompanyRosterController } from '../controllers/company-roster.controller.js';
 import { authenticateAccess,requireCompanyAccess,requireRole,verifyBearerToken } from '../middleware/access.js';
@@ -15,7 +15,13 @@ export function createCompanyRosterRouter(pool:Pool,secret:Buffer) {
   const auth=createAuthRepository(pool);
   const verify=verifyBearerToken(createAccessTokens(secret).verify), authenticate=authenticateAccess(auth.getAccess,auth.isRevoked);
   const controller=createCompanyRosterController(createCompanyRosterService(createCompanyRosterRepository(pool),createRiderService(createRiderRepository(pool),secret)));
-  roster.use(verify,authenticate,requireRole('root_admin','company_hr'),requireCompanyAccess(),parseRiderJson);
+  roster.use(verify,authenticate,requireRole('root_admin','company_hr'),requireCompanyAccess());
+  const batchParser=json({limit:'512kb'});
+  roster.post('/batch',(req,res,next)=>batchParser(req,res,(error?:{status?:number})=>{
+    if(error){res.status(error.status??400).json({error:'Invalid or oversized batch request'});return;}
+    next();
+  }),controller.batch);
+  roster.use(parseRiderJson);
   roster.get('/',controller.list);
   roster.post('/',controller.create);
   roster.get('/identity-challenges/:challengeId',controller.challenge);

@@ -22,6 +22,7 @@ import { WeeklyTimetables } from './WeeklyTimetables';
 const UsersAndRoles = lazy(() => import('./UsersAndRoles').then(module => ({ default: module.UsersAndRoles })));
 const RegularRiders = lazy(() => import('./RegularRiders').then(module => ({ default: module.RegularRiders })));
 const CompanyRiderRoster = lazy(() => import('./CompanyRiderRoster').then(module => ({default:module.CompanyRiderRoster})));
+const FerryAssignments = lazy(() => import('./FerryAssignments').then(module => ({default:module.FerryAssignments})));
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR', rider_support: 'Rider Support' };
 
@@ -133,7 +134,7 @@ export function Dashboard({ session, onSignOut, onSessionRevoked }: {
   const selectedId = companies?.some(company => company.id === selection) ? selection : (all ? '' : companies?.[0]?.id ?? '');
   const route = resolveDashboardNavigation(hash, session, selectedId || undefined);
   const routeCompany = companies?.find(company => company.id === route.companyId);
-  if (route.companyId && companies && !routeCompany && !(all && route.pagePath==='/rider-roster')) route.denied = true;
+  if (route.companyId && companies && !routeCompany && !(all && ['/rider-roster','/assignments'].includes(route.pagePath))) route.denied = true;
 
   return (
     <main className="workspace dashboard-shell">
@@ -155,6 +156,10 @@ export function Dashboard({ session, onSignOut, onSessionRevoked }: {
               setRetry(current => current + 1);
             }} /></> : route.pagePath==='/rider-roster'&&!route.denied ? <Suspense fallback={<p className="muted">Loading Rider Roster…</p>}>
               <CompanyRiderRoster token={session.token} companyId={route.companyId} membershipId={route.membershipId} companies={companies} root={all} directoryError={directory.error}/>
+            </Suspense> : route.pagePath==='/assignments'&&!route.denied ? <Suspense fallback={<p className="muted">Loading Ferry Assignments…</p>}>
+              <FerryAssignments token={session.token} companyId={route.companyId} membershipId={route.membershipId} companies={companies} root={all} directoryError={directory.error}
+                serviceDate={new URLSearchParams(hash.split('?')[1]).get('serviceDate')??undefined}
+                initialKind={new URLSearchParams(hash.split('?')[1]).get('kind')==='morning'?'morning':new URLSearchParams(hash.split('?')[1]).get('kind')==='evening'?'evening':undefined}/>
             </Suspense> : <DashboardDestination route={route} session={session} companyName={routeCompany?.name} onSessionRevoked={onSessionRevoked} />}
         </div>
       </div>

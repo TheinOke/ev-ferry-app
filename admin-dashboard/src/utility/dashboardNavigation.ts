@@ -60,7 +60,8 @@ export function resolveDashboardNavigation(hash: string, session: DashboardSessi
   const [path = '/', query] = (hash.slice(1) || '/').split('?');
   const riderDetail = /^\/customer-service\/riders\/([0-9a-f-]{36})$/i.exec(path);
   const rosterDetail = /^\/rider-roster\/([0-9a-f-]{36})$/i.exec(path);
-  const pagePath = riderDetail ? '/customer-service/riders' : rosterDetail ? '/rider-roster' : path;
+  const assignmentDetail = /^\/assignments\/member\/([0-9a-f-]{36})$/i.exec(path);
+  const pagePath = riderDetail ? '/customer-service/riders' : rosterDetail ? '/rider-roster' : assignmentDetail ? '/assignments' : path;
   const group = navigation.find(section => section.pages.some(page => page.path === pagePath));
   const page = group?.pages.find(item => item.path === pagePath);
   const requestedCompany = new URLSearchParams(query).get('company')?.toLowerCase();
@@ -76,5 +77,5 @@ export function resolveDashboardNavigation(hash: string, session: DashboardSessi
     || (!access.companyAccess.all && !companyIds.includes(requestedCompany))
   );
   const denied = Boolean(group && (!grants[group.scope] || (controlRoom && !controlRoomAllowed) || invalidCompany || (companyScoped && !companyId)));
-  return { groups, path, pagePath, page, riderId: riderDetail?.[1], membershipId:rosterDetail?.[1], denied, companyId, readOnly: controlRoom && (companyScoped || !dispatchAllowed) };
+  return { groups, path, pagePath, page, riderId: riderDetail?.[1], membershipId:rosterDetail?.[1]??assignmentDetail?.[1], denied, companyId, readOnly: controlRoom && (companyScoped || !dispatchAllowed) };
 }

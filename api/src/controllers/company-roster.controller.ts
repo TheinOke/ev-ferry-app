@@ -2,6 +2,18 @@ import type { Request,RequestHandler,Response } from 'express';
 import { body,id,phone,requiredText,RiderRequestError } from '../middleware/rider-validation.js';
 import { rosterInput,rosterQuery,serviceDate } from '../middleware/company-roster-validation.js';
 import type { createCompanyRosterService } from '../services/company-roster.service.js';
+import type { RosterBatchRow } from '../models/company-roster.js';
+
+function describeError(error:unknown):{status:number;code?:string;error:string}{
+  if(error instanceof RiderRequestError)return {status:error.status,error:error.message};
+  const db=error as {code?:string;message?:string;constraint?:string};
+  if(db.code==='42501')return {status:403,error:'Company access is forbidden'};
+  if(db.code==='23P01')return {status:409,code:'enrollment_conflict',error:'An overlapping company enrollment already exists'};
+  if(db.message?.includes('rider booking restriction'))return {status:409,code:'rider_restricted',error:'The rider must contact Rider Support to resolve booking access before company enrollment.'};
+  if(['23505','23514','P0001'].includes(db.code??''))return {status:409,error:db.message??'Enrollment state conflict'};
+  if(['22023','22P02','22007'].includes(db.code??''))return {status:400,error:'Invalid enrollment request'};
+  return {status:503,error:'Company roster is temporarily unavailable'};
+}
 
 function handle(operation:(req:Request,res:Response)=>Promise<unknown>,status=200):RequestHandler {
   return async(req,res)=>{
@@ -11,14 +23,8 @@ function handle(operation:(req:Request,res:Response)=>Promise<unknown>,status=20
       if(result&&typeof result==='object'&&'status' in result&&result.status==='limited')throw new RiderRequestError(429,'Wait before requesting another verification code');
       res.status(status).json(result);
     } catch(error) {
-      if(error instanceof RiderRequestError){res.status(error.status).json({error:error.message});return;}
-      const db=error as {code?:string;message?:string;constraint?:string};
-      if(db.code==='42501')res.status(403).json({error:'Company access is forbidden'});
-      else if(db.code==='23P01')res.status(409).json({code:'enrollment_conflict',error:'An overlapping company enrollment already exists'});
-      else if(db.message?.includes('rider booking restriction'))res.status(409).json({code:'rider_restricted',error:'The rider must contact Rider Support to resolve booking access before company enrollment.'});
-      else if(['23505','23514','P0001'].includes(db.code??''))res.status(409).json({error:db.message??'Enrollment state conflict'});
-      else if(['22023','22P02','22007'].includes(db.code??''))res.status(400).json({error:'Invalid enrollment request'});
-      else res.status(503).json({error:'Company roster is temporarily unavailable'});
+      const {status:failureStatus,...payload}=describeError(error);
+      res.status(failureStatus).json(payload);
     }
   };
 }
@@ -31,6 +37,31 @@ export function createCompanyRosterController(service:ReturnType<typeof createCo
     get:handle((req,res)=>service.get(actor(res),company(req),member(req))),
     history:handle((req,res)=>service.history(actor(res),company(req),member(req))),
     create:handle((req,res)=>{const input=body(req,['employeeName','phone','startsOn','lastServiceDay']);return service.create(actor(res),company(req),rosterInput(input),phone(input.phone));},201),
+    batch:handle(async(req,res)=>{
+      const {rows}=body(req,['rows']);
+      if(!Array.isArray(rows)||rows.length<1||rows.length>200)throw new RiderRequestError(400,'Provide between 1 and 200 employee rows');
+      const seen=new Set<number>(),valid:RosterBatchRow[]=[];
+      const items:Array<{rowNumber:number;status:'registered'|'failed';membershipId?:string;error?:string;code?:string}>=[];
+      for(const raw of rows){
+        if(!raw||typeof raw!=='object'||!Number.isSafeInteger(raw.rowNumber)||raw.rowNumber<2||seen.has(raw.rowNumber))
+          throw new RiderRequestError(400,'Each row must have a unique spreadsheet row number of 2 or greater');
+        const rowNumber=raw.rowNumber as number;
+        seen.add(rowNumber);
+        try{
+          if(Object.keys(raw).some(key=>!['rowNumber','employeeName','phone','startsOn','lastServiceDay'].includes(key)))
+            throw new RiderRequestError(400,'Unexpected employee fields');
+          valid.push({rowNumber,...rosterInput(raw),phone:phone(raw.phone)});
+        }catch(error){const failure=describeError(error);items.push({rowNumber,status:'failed',error:failure.error,code:failure.code});}
+      }
+      const results=await service.registerBatch(actor(res),company(req),valid);
+      for(const result of results){
+        if(result.member)items.push({rowNumber:result.rowNumber,status:'registered',membershipId:result.member.membershipId});
+        else{const failure=describeError(result.error);items.push({rowNumber:result.rowNumber,status:'failed',error:failure.error,code:failure.code});}
+      }
+      items.sort((a,b)=>a.rowNumber-b.rowNumber);
+      const registered=items.filter(row=>row.status==='registered').length;
+      return {items,registered,failed:items.length-registered};
+    }),
     edit:handle((req,res)=>service.edit(actor(res),company(req),member(req),rosterInput(body(req,['employeeName','startsOn','lastServiceDay'])))),
     correctPhone:handle((req,res)=>{const input=body(req,['phone','reason']);return service.correctPhone(actor(res),company(req),member(req),phone(input.phone),requiredText(input.reason,'Reason'));}),
     phoneChange:handle((req,res)=>service.phoneChange(actor(res),company(req),member(req),phone(body(req,['newPhone']).newPhone)),201),

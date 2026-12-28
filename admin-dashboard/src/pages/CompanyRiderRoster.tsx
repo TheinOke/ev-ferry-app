@@ -4,6 +4,7 @@ import { cancelEnrollment,correctPendingPhone,editEmployee,endEnrollment,getComp
 import type { Company } from '../Models/Company';
 import type { CompanyRosterList,CompanyRosterMember,RosterEndPreview,RosterEvent,RosterMemberInput } from '../Models/CompanyRoster';
 import type { RiderChallenge } from '../Models/Rider';
+import { RosterBatchImport } from '../components/RosterBatchImport';
 
 type RosterCompany=Company&{retired?:boolean};
 const errorText=(error:unknown)=>error instanceof Error?error.message:'The roster is temporarily unavailable';
@@ -30,9 +31,11 @@ function MemberForm({initial,register,busy,onSubmit,onCancel}:{initial?:CompanyR
       <label>Employee name<input required value={employeeName} onChange={e=>setEmployeeName(e.target.value)}/></label>
       {register&&<label>Phone number<input required type="tel" placeholder="+959123456789" value={phone} onChange={e=>setPhone(e.target.value)}/></label>}
       <label>Start date<input required type="date" value={startsOn} min={register?today():undefined} onChange={e=>setStartsOn(e.target.value)}/></label>
-      <label>Last service day<input type="date" min={startsOn} required={!openEnded} disabled={openEnded} value={lastServiceDay} onChange={e=>setLastServiceDay(e.target.value)}/></label>
+      <div>
+        <label>Last service day<input type="date" min={startsOn} required={!openEnded} disabled={openEnded} value={lastServiceDay} onChange={e=>setLastServiceDay(e.target.value)}/></label>
+        <label className="roster-end-date-check"><input type="checkbox" checked={openEnded} onChange={e=>setOpenEnded(e.target.checked)}/> <span>No specified end date</span></label>
+      </div>
     </div>
-    <label className="flex items-center gap-2"><input type="checkbox" checked={openEnded} onChange={e=>setOpenEnded(e.target.checked)}/> No specified end date</label>
     {register&&<p className="muted">The employee verifies this phone in the rider app.</p>}
     {!register&&<p className="muted">Use End enrollment to shorten an existing service period.</p>}
     <div className="flex gap-2"><button className="primary-button" disabled={busy||!valid}>{register?'Register':'Save employee'}</button>
@@ -46,6 +49,7 @@ function RosterDirectory({token,company}:{token:string;company:RosterCompany}) {
   const [result,setResult]=useState<CompanyRosterList>();
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
   const [registering,setRegistering]=useState(false),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('');
+  const [importing,setImporting]=useState(false);
   const [notice,setNotice]=useState(''),[revision,setRevision]=useState(0);
   const refresh=()=>setRevision(n=>n+1);
   useEffect(()=>{
@@ -64,7 +68,10 @@ function RosterDirectory({token,company}:{token:string;company:RosterCompany}) {
   }
   return <section>
     <div className="line-page-header"><h2 className="dashboard-page-title">Rider Roster</h2>
-      {!company.retired&&<button className="primary-button" onClick={()=>{setRegistering(true);setActionError('');setNotice('');}}>Register employee</button>}</div>
+      {!company.retired&&<div className="flex flex-wrap gap-2">
+        <button className="secondary-button" disabled={importing||busy} onClick={()=>{setRegistering(false);setImporting(true);setNotice('');}}>Import Excel</button>
+        <button className="primary-button" disabled={importing||busy} onClick={()=>{setRegistering(true);setActionError('');setNotice('');}}>Register employee</button>
+      </div>}</div>
     {notice&&<p className="form-notice" role="status">{notice}</p>}
     {company.retired&&<p className="muted">Retired company · historical roster</p>}
     {result&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mt-3">{[
@@ -73,6 +80,7 @@ function RosterDirectory({token,company}:{token:string;company:RosterCompany}) {
     {registering&&<section className="workspace-panel mt-3"><h3>Register employee</h3><p>Company: {company.name}</p>
       {actionError&&<p className="form-error" role="alert">{actionError}</p>}
       <MemberForm register busy={busy} onSubmit={(input,phone)=>void register(input,phone)} onCancel={()=>setRegistering(false)}/></section>}
+    {importing&&<RosterBatchImport token={token} companyId={company.id} companyName={company.name} today={today()} onRegistered={refresh} onClose={()=>setImporting(false)}/>}
     <section className="workspace-panel line-list mt-3" aria-label="Company rider roster">
       <form className="line-filters" onSubmit={e=>{e.preventDefault();setQuery(q=>({...q,search:search.trim(),page:1}));}}>
         <label>Search employees<input type="search" placeholder="Name or phone" value={search} onChange={e=>setSearch(e.target.value)}/></label>
@@ -174,7 +182,10 @@ function EnrollmentDetail({token,company,id}:{token:string;company:RosterCompany
         </form></section>}
       <section className="workspace-panel mt-3"><h3>Enrollment history</h3>{history.length?<div className="line-table-wrap"><table className="line-table"><thead><tr><th>Time (Yangon)</th><th>Event</th><th>Actor</th><th>Reason</th><th>Dates</th></tr></thead>
         <tbody>{history.map(e=><tr key={e.id}><td>{dateTime(e.occurredAt)}</td><td>{title(e.eventType)}</td><td>{e.actorName}</td><td>{e.reason??'—'}</td><td>{e.previousEffective??''}{e.previousEffective&&e.newEffective?' → ':''}{e.newEffective??''}</td></tr>)}</tbody></table></div>:<p className="muted">No recorded enrollment events.</p>}</section>
-      <section className="workspace-panel mt-3"><h3>Ferry service</h3><p className="muted">Assignments, Off-Peak Approvals and Ride History will be available in their respective modules.</p></section>
+      <section className="workspace-panel mt-3"><h3>Ferry service</h3>
+        <a className="dashboard-return" href={'#/assignments/member/'+member.membershipId+'?company='+encodeURIComponent(company.id)}>View ferry assignments</a>
+        <p className="muted">Off-Peak Approvals and Ride History will be available in their respective modules.</p>
+      </section>
     </>}
   </section>;
 }

@@ -2,6 +2,12 @@
 
 **Status:** Implemented in PostgreSQL migrations 032–036, the Express API and React dashboard. The module covers HR registration and management of company ferry enrollments, shared rider onboarding, and enrollment lifecycle.
 
+### Excel batch registration
+
+Open **Company → Rider Roster → Import Excel**. Download the template, then upload an unprotected `.xlsx` workbook (first worksheet, up to 200 employee rows and 5 MB). Employee name and Phone number headers are required. Start date and Last service day are optional. A blank start date uses the selected default, initially today's Yangon service date; a blank last day creates an open-ended enrollment. Enter dates in YYYY-MM-DD or use date-formatted Excel cells. Store phone numbers as text in international E.164 format; the import also normalizes Myanmar 09 and 95 number formats.
+
+Review the preview before importing. Invalid rows are skipped; each valid row passes through the existing authorized enrollment transaction. Conflicts and restricted riders are reported per spreadsheet row, while successful employees appear immediately in the company roster as pending verification. Exact matching pending enrollments are reused on retry. The API endpoint `POST /companies/:companyId/roster/batch` accepts at most 200 normalized rows and returns per-row registration results. The workbook itself is parsed in the browser.
+
 The Android-facing claim and verification endpoints share the existing development OTP preview; live SMS delivery and the Android screens remain part of the mobile authentication workstream. Registration starts today or later. An enrollment that has started and supports historical service must use effective end dates rather than withdrawal of its historical record.
 
 ## 1. Features and business rules

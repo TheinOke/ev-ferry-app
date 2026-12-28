@@ -1,4 +1,4 @@
-import type { CompanyRosterList,CompanyRosterMember,RosterEndPreview,RosterEvent,RosterMemberInput } from '../../Models/CompanyRoster';
+import type { CompanyRosterList,CompanyRosterMember,RosterBatchRow,RosterBatchResult,RosterEndPreview,RosterEvent,RosterMemberInput } from '../../Models/CompanyRoster';
 import type { RiderChallenge } from '../../Models/Rider';
 import { requestApi } from './request';
 
@@ -11,6 +11,7 @@ export const getCompanyRoster=(token:string,company:string,query:URLSearchParams
 export const getRosterMember=(token:string,company:string,id:string)=>request<CompanyRosterMember>(token,member(company,id));
 export const getRosterHistory=(token:string,company:string,id:string)=>request<RosterEvent[]>(token,member(company,id)+'/history');
 export const registerEmployee=(token:string,company:string,input:RosterMemberInput&{phone:string})=>request<CompanyRosterMember>(token,base(company),'POST',input);
+export const registerEmployeesBatch=(token:string,company:string,rows:RosterBatchRow[])=>request<RosterBatchResult>(token,base(company)+'/batch','POST',{rows});
 export const editEmployee=(token:string,company:string,id:string,input:RosterMemberInput)=>request<CompanyRosterMember>(token,member(company,id),'PATCH',input);
 export const correctPendingPhone=(token:string,company:string,id:string,phone:string,reason:string)=>request<CompanyRosterMember>(token,member(company,id)+'/pending-phone','PATCH',{phone,reason});
 export const initiateEmployeePhoneChange=(token:string,company:string,id:string,newPhone:string)=>request<RiderChallenge>(token,member(company,id)+'/phone-change','POST',{newPhone});

@@ -112,6 +112,19 @@ const rosterMember=object({membershipId:uuid,companyId:uuid,companyName:lineText
 const rosterList=object({items:{type:'array',items:rosterMember},total:{type:'integer'},page:{type:'integer'},pageSize:{type:'integer'},
  summary:object({active:{type:'integer'},pending:{type:'integer'},upcoming:{type:'integer'},ended:{type:'integer'}})});
 const rosterParams=[pathId('companyId'),pathId('membershipId')];
+const commuteKindSchema={type:'string',enum:['morning','evening']};
+const ferryAssignmentInput={serviceWindowId:uuid,pickupStopId:uuid,dropoffStopId:uuid,startsOn:date,lastServiceDay:{...date,nullable:true}};
+const ferryAssignment=object({assignmentId:uuid,membershipId:uuid,companyId:uuid,employeeName:lineText,kind:commuteKindSchema,
+ serviceWindowId:uuid,lineId:uuid,lineName:lineText,windowStartsAt:{type:'string',nullable:true},windowEndsAt:{type:'string',nullable:true},
+ pickupStopId:uuid,pickupName:lineText,dropoffStopId:uuid,dropoffName:lineText,startsOn:date,lastServiceDay:{...date,nullable:true},
+ assignmentStatus:{type:'string',enum:['active','upcoming','ended','cancelled']},onboardingStatus,
+ serviceReviewRequired:{type:'boolean'},compatibleVersionIds:{type:'array',items:uuid},createdAt:{...dateTime,nullable:true},cancelledAt:{...dateTime,nullable:true}});
+const ferryAssignmentParams=[pathId('companyId'),pathId('assignmentId')];
+const assignmentOption=object({serviceWindowId:uuid,lineId:uuid,lineCode:lineText,lineName:lineText,kind:commuteKindSchema,
+ startsAt:{type:'string',nullable:true},endsAt:{type:'string',nullable:true},versions:{type:'array',items:object({id:uuid,version:{type:'integer'},name:lineText,
+ startsAt:{type:'string',nullable:true},endsAt:{type:'string',nullable:true},stops:{type:'array',items:object({stopId:uuid,name:lineText,position:{type:'integer'},retired:{type:'boolean'}})}})}});
+const ferryAssignmentDirectory=object({items:{type:'array',items:object({...rosterMember.properties,morning:{...ferryAssignment,nullable:true},evening:{...ferryAssignment,nullable:true}})},
+ total:{type:'integer'},page:{type:'integer'},pageSize:{type:'integer'},serviceDate:date,summary:object({morning:{type:'integer'},evening:{type:'integer'},missing:{type:'integer'}})});
 const rosterPreview=object({assignments:{type:'integer'},bookings:{type:'array',items:object({id:uuid,departureId:uuid,serviceDate:date,status:lineText})},
  offers:{type:'array',items:object({id:uuid,bookingId:uuid,departureId:uuid,serviceDate:date})}});
 const rosterHistory={type:'array',items:object({id:uuid,eventType:lineText,actorName:lineText,occurredAt:dateTime,reason:{...lineText,nullable:true},
@@ -414,11 +427,61 @@ export const openApi = {
         },
       },
     },
+    '/companies/{companyId}/assignments': {
+      get:{tags:['Ferry Assignments'],security,summary:'Company assignment directory by service date',parameters:[pathId('companyId'),
+        queryParam('serviceDate',date),queryParam('search',{type:'string'}),queryParam('lineId',uuid),queryParam('assignmentStatus',{type:'string',enum:['assigned','morning_unassigned','evening_unassigned','unassigned']}),
+        queryParam('onboardingStatus',onboardingStatus),queryParam('page',{type:'integer',minimum:1}),queryParam('pageSize',{type:'integer',minimum:1,maximum:100})],responses:riderResponse(ferryAssignmentDirectory)},
+      post:{tags:['Ferry Assignments'],security,summary:'Assign employee to a morning or evening service window',parameters:[pathId('companyId')],
+        requestBody:riderBody(object({membershipId:uuid,...ferryAssignmentInput})),responses:riderResponse(ferryAssignment,201)},
+    },
+    '/companies/{companyId}/assignments/options': {
+      get:{tags:['Ferry Assignments'],security,summary:'Read available commute windows and ordered route versions',parameters:[pathId('companyId'),{...queryParam('kind',commuteKindSchema),required:true},queryParam('lineId',uuid)],
+        responses:riderResponse(object({items:{type:'array',items:assignmentOption}}))},
+    },
+    '/companies/{companyId}/assignments/compatible-departures': {
+      get:{tags:['Ferry Assignments'],security,summary:'Preview compatible published and running departures',parameters:[pathId('companyId'),
+        ...['serviceWindowId','pickupStopId','dropoffStopId'].map(name=>({...queryParam(name,uuid),required:true})),queryParam('serviceDate',date)],
+        responses:riderResponse(object({items:{type:'array',items:object({departureId:uuid,serviceDate:date,pickupAt:dateTime,dropoffAt:dateTime,ferrySeatLimit:{type:'integer'}})},
+          planned:{type:'array',items:object({timetableId:uuid,routeVersionId:uuid,serviceDate:date,pickupAt:dateTime,dropoffAt:dateTime})}}))},
+    },
+    '/companies/{companyId}/assignments/members/{membershipId}': {
+      get:{tags:['Ferry Assignments'],security,summary:'Read employee assignment history',parameters:rosterParams,responses:riderResponse(object({member:rosterMember,assignments:{type:'array',items:ferryAssignment}}))},
+    },
+    '/companies/{companyId}/assignments/{assignmentId}': {
+      get:{tags:['Ferry Assignments'],security,summary:'Read company assignment detail',parameters:ferryAssignmentParams,responses:riderResponse(ferryAssignment)},
+    },
+    '/companies/{companyId}/assignments/{assignmentId}/history': {
+      get:{tags:['Ferry Assignments'],security,summary:'Read assignment events and replacement links',parameters:ferryAssignmentParams,
+        responses:riderResponse({type:'array',items:object({id:uuid,assignmentId:uuid,relatedAssignmentId:nullableUuid,eventType:lineText,actorName:lineText,occurredAt:dateTime,reason:{...lineText,nullable:true},
+          previousEffective:{...lineText,nullable:true},newEffective:{...lineText,nullable:true},changeSummary:{type:'object',nullable:true}})})},
+    },
+    '/companies/{companyId}/assignments/{assignmentId}/change-preview': {
+      get:{tags:['Ferry Assignments'],security,summary:'Preview historical use and other assignment periods',parameters:[...ferryAssignmentParams,{...queryParam('effectiveOn',date),required:true}],
+        responses:riderResponse(object({hasHistoricalUse:{type:'boolean'},otherPeriods:{type:'array',items:ferryAssignment}}))},
+    },
+    '/companies/{companyId}/assignments/{assignmentId}/replace': {
+      post:{tags:['Ferry Assignments'],security,summary:'Replace assignment effective on a service date',parameters:ferryAssignmentParams,
+        requestBody:riderBody(object({serviceWindowId:uuid,pickupStopId:uuid,dropoffStopId:uuid,effectiveOn:date,lastServiceDay:{...date,nullable:true},reason:lineText})),responses:riderResponse(ferryAssignment,201)},
+    },
+    '/companies/{companyId}/assignments/{assignmentId}/end': {
+      post:{tags:['Ferry Assignments'],security,summary:'End effective assignment range',parameters:ferryAssignmentParams,requestBody:riderBody(object({firstIneligibleDate:date,reason:lineText})),responses:riderResponse(ferryAssignment)},
+    },
+    '/companies/{companyId}/assignments/{assignmentId}/cancel': {
+      post:{tags:['Ferry Assignments'],security,summary:'Cancel unused assignment',parameters:ferryAssignmentParams,requestBody:riderBody(object({reason:lineText})),responses:riderResponse(ferryAssignment)},
+    },
+    '/rider/ferry-assignments': {
+      get:{tags:['Rider authentication'],security,summary:'Read own current and upcoming ferry assignments',responses:riderResponse(object({items:{type:'array',items:ferryAssignment}}))},
+    },
     '/companies/{companyId}/roster': {
       get:{tags:['Company Rider Roster'],security,summary:'Read assigned company roster',parameters:[pathId('companyId'),queryParam('search',{type:'string'}),
         queryParam('enrollmentStatus',enrollmentStatus),queryParam('onboardingStatus',onboardingStatus),queryParam('effectiveOn',date),queryParam('page',{type:'integer',minimum:1}),queryParam('pageSize',{type:'integer',minimum:1,maximum:100})],responses:riderResponse(rosterList)},
       post:{tags:['Company Rider Roster'],security,summary:'Register employee enrollment',parameters:[pathId('companyId')],
         requestBody:riderBody(object({...rosterInput.properties,phone})),responses:riderResponse(rosterMember,201)},
+    },
+    '/companies/{companyId}/roster/batch': {
+      post:{tags:['Company Rider Roster'],security,summary:'Register up to 200 employees from an Excel preview',parameters:[pathId('companyId')],
+        requestBody:riderBody(object({rows:{type:'array',minItems:1,maxItems:200,items:object({...rosterInput.properties,phone,rowNumber:{type:'integer',minimum:2}})}})),
+        responses:riderResponse(object({items:{type:'array',items:{type:'object',properties:{rowNumber:{type:'integer'},status:{type:'string',enum:['registered','failed']},membershipId:uuid,error:{type:'string'},code:{type:'string'}}}},registered:{type:'integer'},failed:{type:'integer'}}))},
     },
     '/companies/{companyId}/roster/{membershipId}': {
       get:{tags:['Company Rider Roster'],security,summary:'Read employee enrollment',parameters:rosterParams,responses:riderResponse(rosterMember)},
