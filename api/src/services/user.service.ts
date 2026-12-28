@@ -8,6 +8,7 @@ const roleDefinitions:RoleListResponse={items:[
   {role:'root_admin',name:'Root administrator',description:'Full system administration and all companies',assignable:true},
   {role:'dispatcher',name:'Dispatcher',description:'Fleet, routes, timetables and ferry operations',assignable:true},
   {role:'company_hr',name:'Company HR',description:'Assigned company riders and operations',assignable:true},
+  {role:'rider_support',name:'Rider Support',description:'Regular rider management and customer service',assignable:true},
   {role:'driver',name:'Driver',description:'Assigned departure operations; derived from driver profile',assignable:false},
   {role:'rider',name:'Rider',description:'Passenger services; derived from rider profile',assignable:false},
 ]};

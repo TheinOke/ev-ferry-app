@@ -24,6 +24,9 @@ export function createAuthRouter(database: Pool, secret: Buffer): Router {
   router.get('/dispatch-access', verifyToken, authenticate, requireRole('root_admin', 'dispatcher'), (_request, response) => {
     response.json({ allowed: true });
   });
+  router.get('/customer-service-access', verifyToken, authenticate, requireRole('root_admin', 'rider_support'), (_request, response) => {
+    response.json({ allowed: true });
+  });
   router.get('/companies', verifyToken, authenticate, requireRole('root_admin', 'company_hr'), async (_request, response) => {
     try {
       response.json({ companies: await repository.listCompanies(response.locals.accountAccess) });

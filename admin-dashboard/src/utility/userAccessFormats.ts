@@ -1,7 +1,7 @@
 import type { RoleDefinition, User, UserRole } from '../Models/User';
 
 const fallbackRoleNames: Record<UserRole, string> = {
-  root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR', driver: 'Driver', rider: 'Rider',
+  root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR', rider_support: 'Rider Support', driver: 'Driver', rider: 'Rider',
 };
 export function roleName(role: UserRole, definitions: RoleDefinition[]) {
   return definitions.find(definition => definition.role === role)?.name ?? fallbackRoleNames[role];

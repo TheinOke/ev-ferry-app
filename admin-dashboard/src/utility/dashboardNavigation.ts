@@ -10,7 +10,7 @@ interface DashboardPage {
 
 interface NavigationGroup {
   label: string;
-  scope: 'shared' | 'dispatch' | 'company' | 'root';
+  scope: 'shared' | 'dispatch' | 'company' | 'customer_service' | 'root';
   pages: DashboardPage[];
 }
 
@@ -40,14 +40,23 @@ const navigation: NavigationGroup[] = [
     { path: '/users-and-roles', label: 'Users & Roles' },
     { path: '/audit-log', label: 'Audit Log' },
   ] },
+  { label: 'Customer Service', scope: 'customer_service', pages: [
+    { path: '/customer-service/riders', label: 'Riders' },
+    { path: '/customer-service/bookings', label: 'Bookings' },
+    { path: '/customer-service/ride-history', label: 'Ride History' },
+    { path: '/customer-service/support-requests', label: 'Support Requests' },
+  ] },
 ];
 
 /** Resolves the current hash to a page, validates company scope, and calculates access and read-only flags. */
 export function resolveDashboardNavigation(hash: string, session: DashboardSession, selectedCompanyId?: string) {
-  const { access, dispatchAllowed } = session;
+  const { access, dispatchAllowed, customerServiceAllowed } = session;
   const companyAllowed = canUseCompanies(access);
-  const grants = { shared: true, dispatch: dispatchAllowed, company: companyAllowed, root: access.roles.includes('root_admin') };
-  const groups = navigation.filter(group => grants[group.scope]);
+  const grants = { shared: true, dispatch: dispatchAllowed, company: companyAllowed, customer_service: customerServiceAllowed, root: access.roles.includes('root_admin') };
+  const controlRoomAllowed = dispatchAllowed || companyAllowed;
+  const groups = navigation.filter(group => grants[group.scope]).map(group => ({
+    ...group, pages: group.pages.filter(page => page.path !== '/control-room' || controlRoomAllowed),
+  }));
   const [path = '/', query] = (hash.slice(1) || '/').split('?');
   const group = navigation.find(section => section.pages.some(page => page.path === path));
   const page = group?.pages.find(item => item.path === path);
@@ -63,6 +72,6 @@ export function resolveDashboardNavigation(hash: string, session: DashboardSessi
     !supportsCompany || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestedCompany)
     || (!access.companyAccess.all && !companyIds.includes(requestedCompany))
   );
-  const denied = Boolean(group && (!grants[group.scope] || invalidCompany || (companyScoped && !companyId)));
+  const denied = Boolean(group && (!grants[group.scope] || (controlRoom && !controlRoomAllowed) || invalidCompany || (companyScoped && !companyId)));
   return { groups, path, page, denied, companyId, readOnly: controlRoom && (companyScoped || !dispatchAllowed) };
 }

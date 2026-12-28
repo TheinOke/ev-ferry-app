@@ -101,8 +101,8 @@ const scheduleRequest = (properties: Record<string, object>, required: string[] 
   ({ type:'object', properties, required, additionalProperties:false });
 const listSchema = (name: string) => object({items:{type:'array',items:ref(name)},page:{type:'integer'},pageSize:{type:'integer'},total:{type:'integer'}});
 const retiredResponse = { ...scheduleErrors, 204:{description:'Retired; historical records preserved'} };
-const staffRole = { type:'string',enum:['root_admin','dispatcher','company_hr'] };
-const userRole = { type:'string',enum:['root_admin','dispatcher','company_hr','driver','rider'] };
+const staffRole = { type:'string',enum:['root_admin','dispatcher','company_hr','rider_support'] };
+const userRole = { type:'string',enum:['root_admin','dispatcher','company_hr','rider_support','driver','rider'] };
 const userStatus = { type:'string',enum:['active','inactive','retired'] };
 const userAccessInput = {
   staffRoles:{type:'array',uniqueItems:true,items:staffRole},
@@ -383,6 +383,16 @@ export const openApi = {
         responses: {
           ...accessErrors,
           200: { description: 'Dispatch access granted', content: json(object({ allowed })) },
+        },
+      },
+    },
+    '/auth/customer-service-access': {
+      get: {
+        tags: ['Access checks'], security,
+        summary: 'Check root or Rider Support permissions',
+        responses: {
+          ...accessErrors,
+          200: { description: 'Customer Service access granted', content: json(object({ allowed })) },
         },
       },
     },

@@ -18,4 +18,5 @@ export interface DashboardSession {
   expiresAt: number;
   access: AccountAccess;
   dispatchAllowed: boolean;
+  customerServiceAllowed: boolean;
 }

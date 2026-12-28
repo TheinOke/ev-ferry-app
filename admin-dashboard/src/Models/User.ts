@@ -1,4 +1,4 @@
-export type StaffRole = 'root_admin' | 'dispatcher' | 'company_hr';
+export type StaffRole = 'root_admin' | 'dispatcher' | 'company_hr' | 'rider_support';
 export type UserRole = StaffRole | 'driver' | 'rider';
 export type UserStatus = 'active' | 'inactive' | 'retired';
 

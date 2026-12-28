@@ -33,6 +33,8 @@ export const verifyOtp = (phone: string, otp: string) => postJson<AccessToken>('
 export const getAccountAccess = (token: string) => authorizedRequest<AccountAccess>('/me', token);
 /** Checks whether the authenticated account can use dispatch endpoints. */
 export const checkDispatchAccess = (token: string) => authorizedRequest<{ allowed: true }>('/dispatch-access', token);
+/** Checks whether the authenticated account can use Customer Service. */
+export const checkCustomerServiceAccess = (token: string) => authorizedRequest<{ allowed: true }>('/customer-service-access', token);
 /** Retrieves the company directory accessible to the authenticated account. */
 export const getCompanies = (token: string) => authorizedRequest<{ companies: Company[] }>('/companies', token);
 /** Submits the sign-out request for the current access token. */

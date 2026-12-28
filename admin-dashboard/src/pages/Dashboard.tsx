@@ -21,7 +21,7 @@ import { Routes } from './Routes';
 import { WeeklyTimetables } from './WeeklyTimetables';
 const UsersAndRoles = lazy(() => import('./UsersAndRoles').then(module => ({ default: module.UsersAndRoles })));
 
-const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR' };
+const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR', rider_support: 'Rider Support' };
 
 /** Subscribes to browser hash changes and returns a cleanup function. */
 function subscribeToHash(callback: () => void) {
@@ -50,6 +50,17 @@ function Overview({ session }: { session: DashboardSession }) {
       {session.dispatchAllowed && <section className="workspace-panel" aria-labelledby="dispatch-title">
         <h2 id="dispatch-title">Dispatch</h2>
         <MapPreview />
+      </section>}
+      {session.customerServiceAllowed && <section className="workspace-panel" aria-labelledby="customer-service-title">
+        <h2 id="customer-service-title">Customer Service</h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {resolveDashboardNavigation('#/', session).groups.find(group => group.scope === 'customer_service')?.pages.map(page => (
+            <li key={page.path} className="rounded-lg border border-slate-200 p-4">
+              <a className="dashboard-return" href={'#' + page.path}>{page.label}</a>
+              <p className="muted">Coming later</p>
+            </li>
+          ))}
+        </ul>
       </section>}
     </>
   );
@@ -86,7 +97,7 @@ function DashboardDestination({ route, session, companyName, onSessionRevoked }:
     {route.readOnly && <p className="muted">Read-only. Limited to runs and rides related to your company.</p>}
     {!route.readOnly && route.page.summary && <p className="muted">{route.page.summary}</p>}
     {companyName && <p className="muted">Company <strong>{companyName}</strong> · <a className="underline" href="#/companies">Change company</a></p>}
-    <p className="dashboard-placeholder">This page is a placeholder.</p>
+    <p className="dashboard-placeholder">{route.path.startsWith('/customer-service/') ? 'This Customer Service module is coming later.' : 'This page is a placeholder.'}</p>
   </section>;
 }
 

@@ -4,7 +4,7 @@ import { uuidPattern } from '../utils/access-token.js';
 import { parseCollectionQuery } from './collection-query.js';
 
 const parseJson = json({ limit: '16kb' });
-const staffRoles: StaffRole[] = ['root_admin', 'dispatcher', 'company_hr'];
+const staffRoles: StaffRole[] = ['root_admin', 'dispatcher', 'company_hr', 'rider_support'];
 const roles: UserRole[] = [...staffRoles, 'driver', 'rider'];
 const statuses = ['active','inactive','retired','all'];
 const phonePattern = /^\+[1-9][0-9]{7,14}$/;
