@@ -28,6 +28,21 @@ const accessErrors = {
   503: error('Account access temporarily unavailable'),
 };
 const uuid = { type: 'string', format: 'uuid' };
+const riderText = { type:'string', minLength:1 };
+const riderDate = { type:'string', format:'date-time' };
+const riderRestriction = object({ id:uuid, reason:riderText, startsAt:riderDate, expiresAt:{ ...riderDate, nullable:true } });
+const riderProfile = object({ id:uuid, accountId:uuid, fullName:riderText, phone:{...phone,nullable:true},
+  phoneVerified:{type:'boolean'},registeredAt:riderDate,accountStatus:{type:'string',enum:['active','inactive']},
+  bookingAccess:{type:'string',enum:['allowed','restricted','inactive']},activeRestriction:{...riderRestriction,nullable:true} });
+const riderChallenge = { type:'object', properties:{id:uuid,purpose:{type:'string'},status:{type:'string'},expiresAt:riderDate,phone,fullName:riderText} };
+const riderVerification = object({riderId:uuid,status:{type:'string'}});
+const riderRegistrationInput = object({fullName:riderText,phone});
+const riderPage = object({items:{type:'array',items:riderProfile},page:{type:'integer'},pageSize:{type:'integer'},total:{type:'integer'}});
+const riderErrors = { ...accessErrors, 400:error('Invalid rider request'), 404:error('Rider or request not found'),
+  409:error('Rider or identity state conflict'),429:error('Too many verification requests') };
+const riderBody = (schema:object) => ({required:true,content:json(schema)});
+const riderResponse = (schema:object,status=200) => ({...riderErrors,[status]:{description:'Successful rider request',content:json(schema)}});
+const riderPathId = (name:string) => ({name,in:'path',required:true,schema:uuid});
 const allowed = { type: 'boolean', enum: [true] };
 const lineStatus = { type: 'string', enum: ['active', 'retired'] };
 const lineText = { type: 'string', minLength: 1, pattern: '\\S' };
@@ -385,6 +400,61 @@ export const openApi = {
           200: { description: 'Dispatch access granted', content: json(object({ allowed })) },
         },
       },
+    },
+    '/customer-service/riders': {
+      get:{tags:['Customer Service'],security,summary:'List regular riders within staff scope',parameters:[
+        {name:'search',in:'query',schema:{type:'string'}},
+        {name:'bookingAccess',in:'query',schema:{type:'string',enum:['allowed','restricted','inactive']}},
+        {name:'phoneVerified',in:'query',schema:{type:'boolean'}},
+        {name:'registeredFrom',in:'query',schema:{type:'string',format:'date'},description:'Inclusive Yangon registration date'},
+        {name:'registeredTo',in:'query',schema:{type:'string',format:'date'},description:'Inclusive Yangon registration date'},
+        {name:'page',in:'query',schema:{type:'integer',minimum:1}},
+        {name:'pageSize',in:'query',schema:{type:'integer',minimum:1,maximum:100}}],
+        responses:riderResponse(riderPage)},
+    },
+    '/customer-service/riders/{riderId}': {
+      get:{tags:['Customer Service'],security,summary:'Read regular rider profile',parameters:[riderPathId('riderId')],responses:riderResponse(riderProfile)},
+      patch:{tags:['Customer Service'],security,summary:'Edit regular rider name',parameters:[riderPathId('riderId')],requestBody:riderBody(object({fullName:riderText})),responses:riderResponse(riderProfile)},
+    },
+    '/customer-service/riders/{riderId}/restrictions': {
+      get:{tags:['Customer Service'],security,summary:'Read restriction history',parameters:[riderPathId('riderId')],
+        responses:riderResponse({type:'array',items:{...riderRestriction,properties:{...riderRestriction.properties,status:{type:'string'},createdBy:riderText,liftReason:{...riderText,nullable:true}}}})},
+      post:{tags:['Customer Service'],security,summary:'Apply temporary or indefinite booking restriction',parameters:[riderPathId('riderId')],
+        requestBody:riderBody(object({reason:riderText,expiresAt:{...riderDate,nullable:true}})),responses:riderResponse(riderProfile,201)},
+    },
+    '/customer-service/riders/{riderId}/restrictions/{restrictionId}/lift': {
+      post:{tags:['Customer Service'],security,summary:'Resolve a booking restriction',parameters:[riderPathId('riderId'),riderPathId('restrictionId')],requestBody:riderBody(object({reason:riderText})),responses:riderResponse(riderProfile)},
+    },
+    '/customer-service/registrations': {
+      get:{tags:['Customer Service'],security,summary:'List assisted registration requests',responses:riderResponse(object({items:{type:'array',items:riderChallenge}}))},
+      post:{tags:['Customer Service'],security,summary:'Initiate staff-assisted OTP registration',requestBody:riderBody(riderRegistrationInput),responses:riderResponse(riderChallenge,201)},
+    },
+    '/customer-service/registrations/{challengeId}/resend': {
+      post:{tags:['Customer Service'],security,summary:'Resend an assisted registration verification',parameters:[riderPathId('challengeId')],responses:riderResponse(riderChallenge,201)},
+    },
+    '/customer-service/identity-challenges/{challengeId}': {
+      get:{tags:['Customer Service'],security,summary:'Read current assisted verification status',parameters:[riderPathId('challengeId')],responses:riderResponse(riderChallenge)},
+    },
+    '/customer-service/riders/{riderId}/phone-change': {
+      post:{tags:['Customer Service'],security,summary:'Initiate verified phone change',parameters:[riderPathId('riderId')],requestBody:riderBody(object({newPhone:phone})),responses:riderResponse(riderChallenge,201)},
+    },
+    '/customer-service/phone-changes/{challengeId}/resend': {
+      post:{tags:['Customer Service'],security,summary:'Resend phone change verification',parameters:[riderPathId('challengeId')],responses:riderResponse(riderChallenge,201)},
+    },
+    '/auth/rider-registration': {
+      post:{tags:['Rider authentication'],summary:'Initiate rider self-registration OTP (development preview)',requestBody:riderBody(riderRegistrationInput),responses:riderResponse(riderChallenge,201)},
+    },
+    '/auth/rider-registration/{challengeId}/resend': {
+      post:{tags:['Rider authentication'],summary:'Resend self-registration OTP',parameters:[riderPathId('challengeId')],responses:riderResponse(riderChallenge,201)},
+    },
+    '/auth/rider-registration/{challengeId}/verify': {
+      post:{tags:['Rider authentication'],summary:'Verify registration OTP',parameters:[riderPathId('challengeId')],requestBody:riderBody(object({otp})),responses:riderResponse(riderVerification)},
+    },
+    '/auth/rider-phone-change/{challengeId}/verify': {
+      post:{tags:['Rider authentication'],summary:'Verify new phone ownership and complete change',parameters:[riderPathId('challengeId')],requestBody:riderBody(object({otp})),responses:riderResponse(riderVerification)},
+    },
+    '/rider/me': {
+      get:{tags:['Rider authentication'],security,summary:'Read authenticated passenger profile and booking access',responses:riderResponse(riderProfile)},
     },
     '/auth/customer-service-access': {
       get: {

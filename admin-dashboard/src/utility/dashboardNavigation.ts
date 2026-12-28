@@ -58,8 +58,10 @@ export function resolveDashboardNavigation(hash: string, session: DashboardSessi
     ...group, pages: group.pages.filter(page => page.path !== '/control-room' || controlRoomAllowed),
   }));
   const [path = '/', query] = (hash.slice(1) || '/').split('?');
-  const group = navigation.find(section => section.pages.some(page => page.path === path));
-  const page = group?.pages.find(item => item.path === path);
+  const riderDetail = /^\/customer-service\/riders\/([0-9a-f-]{36})$/i.exec(path);
+  const pagePath = riderDetail ? '/customer-service/riders' : path;
+  const group = navigation.find(section => section.pages.some(page => page.path === pagePath));
+  const page = group?.pages.find(item => item.path === pagePath);
   const requestedCompany = new URLSearchParams(query).get('company')?.toLowerCase();
   const controlRoom = path === '/control-room';
   const supportsCompany = (group?.scope === 'company' && path !== '/companies') || controlRoom;
@@ -73,5 +75,5 @@ export function resolveDashboardNavigation(hash: string, session: DashboardSessi
     || (!access.companyAccess.all && !companyIds.includes(requestedCompany))
   );
   const denied = Boolean(group && (!grants[group.scope] || (controlRoom && !controlRoomAllowed) || invalidCompany || (companyScoped && !companyId)));
-  return { groups, path, page, denied, companyId, readOnly: controlRoom && (companyScoped || !dispatchAllowed) };
+  return { groups, path, pagePath, page, riderId: riderDetail?.[1], denied, companyId, readOnly: controlRoom && (companyScoped || !dispatchAllowed) };
 }

@@ -11,6 +11,7 @@ import { createLineRouter } from './line.route.js';
 import { createScheduleRouter } from './schedule.route.js';
 import { createStopRouter } from './stop.route.js';
 import { createUserRouter } from './user.route.js';
+import { createRiderRouter } from './rider.route.js';
 
 export function createRouter(database: Pool): Router {
   const router = Router();
@@ -32,6 +33,7 @@ export function createRouter(database: Pool): Router {
     router.use('/drivers', createDriverRouter(database, key));
     router.use(createScheduleRouter(database, key));
     router.use(createUserRouter(database, key));
+    router.use(createRiderRouter(database, key));
   }
   return router;
 }

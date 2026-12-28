@@ -102,7 +102,8 @@ async function connect(url) {
     for(const [path,title] of [['riders','Riders'],['bookings','Bookings'],['ride-history','Ride History'],['support-requests','Support Requests']]){
       await page.evaluate(p=>{location.hash='/customer-service/'+p},path);
       await text(title);
-      await text('This Customer Service module is coming later.');
+      if(path==='riders')await exists('section[aria-label="Regular riders"]');
+      else await text('This Customer Service module is coming later.');
     }
     for(const path of ['/control-room','/audit-log','/companies','/ride-history','/lines','/users-and-roles']){
       await page.evaluate(p=>{location.hash=p},path);

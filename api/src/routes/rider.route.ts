@@ -1,0 +1,40 @@
+import { Router } from 'express';
+import type { Pool } from 'pg';
+import { createRiderController } from '../controllers/rider.controller.js';
+import { authenticateAccess, requireRole, verifyBearerToken } from '../middleware/access.js';
+import { createRiderOtpThrottle, parseRiderJson } from '../middleware/rider-validation.js';
+import { createAuthRepository } from '../repositories/auth.repository.js';
+import { createRiderRepository } from '../repositories/rider.repository.js';
+import { createRiderService } from '../services/rider.service.js';
+import { createAccessTokens } from '../utils/access-token.js';
+
+export function createRiderRouter(pool: Pool, secret: Buffer) {
+  const router = Router(), support = Router(), publicAuth = Router();
+  const auth = createAuthRepository(pool);
+  const verify = verifyBearerToken(createAccessTokens(secret).verify);
+  const authenticate = authenticateAccess(auth.getAccess, auth.isRevoked);
+  const controller = createRiderController(createRiderService(createRiderRepository(pool), secret));
+  const throttle = createRiderOtpThrottle();
+  support.use(verify, authenticate, requireRole('root_admin','rider_support'), parseRiderJson);
+  support.get('/riders', controller.list);
+  support.get('/riders/:riderId', controller.get);
+  support.patch('/riders/:riderId', controller.edit);
+  support.get('/riders/:riderId/restrictions', controller.history);
+  support.post('/riders/:riderId/restrictions', controller.restrict);
+  support.post('/riders/:riderId/restrictions/:restrictionId/lift', controller.lift);
+  support.get('/registrations', controller.registrations);
+  support.get('/identity-challenges/:challengeId', controller.challenge);
+  support.post('/registrations', controller.assistedRegistration);
+  support.post('/registrations/:challengeId/resend', controller.resendAssistedRegistration);
+  support.post('/riders/:riderId/phone-change', controller.phoneChange);
+  support.post('/phone-changes/:challengeId/resend', controller.resendPhoneChange);
+  publicAuth.use(parseRiderJson);
+  publicAuth.post('/rider-registration',throttle,controller.selfRegistration);
+  publicAuth.post('/rider-registration/:challengeId/resend',throttle,controller.resendSelfRegistration);
+  publicAuth.post('/rider-registration/:challengeId/verify',throttle,controller.verifyRegistration);
+  publicAuth.post('/rider-phone-change/:challengeId/verify',throttle,controller.verifyPhoneChange);
+  router.get('/rider/me',verify,authenticate,requireRole('rider'),controller.own);
+  router.use('/customer-service',support);
+  router.use('/auth',publicAuth);
+  return router;
+}

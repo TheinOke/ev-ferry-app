@@ -19,3 +19,6 @@ fi
 if [ "$target" -ge 5 ]; then
   sh /database/tests/wallet-race.sh
 fi
+if [ "$target" -ge 26 ]; then
+  sh /database/tests/rider-restriction-race.sh
+fi

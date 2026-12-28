@@ -20,6 +20,7 @@ import { Drivers } from './Drivers';
 import { Routes } from './Routes';
 import { WeeklyTimetables } from './WeeklyTimetables';
 const UsersAndRoles = lazy(() => import('./UsersAndRoles').then(module => ({ default: module.UsersAndRoles })));
+const RegularRiders = lazy(() => import('./RegularRiders').then(module => ({ default: module.RegularRiders })));
 
 const roleLabels: Record<string, string> = { root_admin: 'Root administrator', dispatcher: 'Dispatcher', company_hr: 'Company HR', rider_support: 'Rider Support' };
 
@@ -57,7 +58,7 @@ function Overview({ session }: { session: DashboardSession }) {
           {resolveDashboardNavigation('#/', session).groups.find(group => group.scope === 'customer_service')?.pages.map(page => (
             <li key={page.path} className="rounded-lg border border-slate-200 p-4">
               <a className="dashboard-return" href={'#' + page.path}>{page.label}</a>
-              <p className="muted">Coming later</p>
+              <p className="muted">{page.path === '/customer-service/riders' ? 'Manage regular riders' : 'Coming later'}</p>
             </li>
           ))}
         </ul>
@@ -80,6 +81,9 @@ function DashboardDestination({ route, session, companyName, onSessionRevoked }:
   </section>;
 
   if (route.path === '/') return <Overview session={session} />;
+  if (route.pagePath === '/customer-service/riders') return <Suspense fallback={<p className="muted" role="status">Loading Riders…</p>}>
+    <RegularRiders token={session.token} riderId={route.riderId}/>
+  </Suspense>;
   if (route.path === '/audit-log') return <AuditLog token={session.token} />;
   if (route.path === '/lines') return <Lines token={session.token} />;
   if (route.path === '/stops') return <Stops token={session.token} />;
@@ -140,7 +144,7 @@ export function Dashboard({ session, onSignOut, onSessionRevoked }: {
         <button className="secondary-button" onClick={onSignOut}>Sign out</button>
       </header>
       <div className="dashboard-layout">
-        <DashboardNavigation groups={route.groups} path={route.denied ? '' : route.path} />
+        <DashboardNavigation groups={route.groups} path={route.denied ? '' : route.pagePath} />
         <div className="dashboard-content">
           {route.path === '/companies' && !route.denied ? <>
             {session.access.roles.includes('root_admin') && <CompanyManagement token={session.token} onDirectoryChanged={refreshDirectory} />}
